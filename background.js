@@ -46,7 +46,7 @@ function startDirectDownload(message, sendResponse) {
     }
     const media = globalThis.AVDMediaRules.classifyMedia(message.url, message.mimeType || "");
     if (!media || media.kind !== "file") {
-      return replyError(sendResponse, "Only supported direct video files can be downloaded.");
+      return replyError(sendResponse, "Only supported direct audio or video files can be downloaded.");
     }
     chrome.storage.local.get({ avdSettings: { saveAs: true, subfolder: "AVD" } }, data => {
       try {
@@ -106,7 +106,7 @@ async function analyzeStream(message, sendResponse) {
 
 async function checkFileSize(message, sendResponse) {
   const media = globalThis.AVDMediaRules.classifyMedia(message.url, message.mimeType || "");
-  if (!media || media.kind !== "file") return replyError(sendResponse, "Size lookup is only available for direct files.");
+  if (!media || media.kind !== "file") return replyError(sendResponse, "Size lookup is only available for direct media files.");
   const origin = new URL(media.url).origin;
   const permitted = await new Promise(resolve =>
     chrome.permissions.contains({ origins: [origin + "/*"] }, resolve));
