@@ -81,6 +81,7 @@ test("reports an HTML media player with MediaKeys", () => {
   let result;
   messageListener({ type: "AVD_SCAN" }, {}, value => { result = value; });
   assert.equal(result.protectedPlayerCount, 1);
+  assert.equal(result.streams[0].protectedPlayback, true);
 });
 
 test("marks YouTube pages so the popup can show official download guidance", () => {
