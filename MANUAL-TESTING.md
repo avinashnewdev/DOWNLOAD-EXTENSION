@@ -6,7 +6,7 @@ Automated checks validate the package and parsing logic. Real-browser tests must
 
 - [ ] Load the unpacked folder from chrome://extensions.
 - [ ] Confirm the AVD icon and popup render.
-- [ ] Scan a test page containing authorized MP4, WebM, MP3, FLAC and direct VTT/SRT files.
+- [ ] Scan a test page containing authorized MP4, MKV, AVI, WebM, MP3, FLAC, AMR, APE and direct VTT/SRT files.
 - [ ] Confirm an HTML5 `<track>` caption file appears as a subtitle download.
 - [ ] Confirm a page with an HTMLMediaElement MediaKeys object reports protected playback.
 - [ ] Confirm multiple file rows are listed and Download starts the browser Save As flow.
