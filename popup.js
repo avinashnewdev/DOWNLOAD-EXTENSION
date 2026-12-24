@@ -126,11 +126,18 @@ async function startDownload(file, button) {
 
 async function startAllDownloads() {
   const button = $("downloadAll");
-  if (!directFiles.length) return;
+  const downloadableFiles = directFiles.filter(file => !file.protectedPlayback);
+  const protectedCount = directFiles.length - downloadableFiles.length;
+  if (!downloadableFiles.length) {
+    status(protectedCount
+      ? "All detected direct sources are marked as protected playback; no downloads were started."
+      : "No direct media files were found.");
+    return;
+  }
   button.disabled = true;
   let started = 0;
   let failed = 0;
-  for (const file of directFiles) {
+  for (const file of downloadableFiles) {
     try {
       const result = await send({
         type: "AVD_DOWNLOAD", tabId: activeTabId,
@@ -143,7 +150,8 @@ async function startAllDownloads() {
     }
   }
   button.disabled = false;
-  status("Started " + started + " download(s)" + (failed ? "; " + failed + " could not start." : "."));
+  status("Started " + started + " download(s)" + (failed ? "; " + failed + " could not start." : ".") +
+    (protectedCount ? " Skipped " + protectedCount + " protected source(s)." : ""));
   await refreshDownloads();
 }
 
