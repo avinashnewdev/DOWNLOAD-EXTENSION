@@ -11,7 +11,7 @@ The initial release is designed for Google Chrome and Microsoft Edge. It uses an
 - Supports signed direct-file URLs when the path or source MIME type identifies a supported video.
 - Shows detected filename and format before download.
 - Uses the browser's native Downloads API and Save As dialog.
-- Shows recent browser downloads.
+- Shows recent downloads started by AVD only.
 - Keeps page access limited to the current tab with the `activeTab` permission.
 - No external server, account, analytics, or URL collection.
 
@@ -55,6 +55,7 @@ AVD does not bypass website restrictions. Download only content you own or are a
 3. The detector inspects HTML video and source elements and accepts only HTTP(S) URLs that match the direct-video extension/MIME allowlist.
 4. The popup displays the detected file.
 5. When the user presses **Download**, the extension service worker re-validates the URL and invokes `chrome.downloads.download()`.
+6. AVD stores only the download IDs it initiated so its Recent Downloads list does not enumerate unrelated browser downloads.
 
 The extension does not scrape network traffic, inspect cookies, read page storage, or send media URLs to a remote service.
 
@@ -64,7 +65,8 @@ The extension does not scrape network traffic, inspect cookies, read page storag
 | --- | --- |
 | `activeTab` | Temporary access to the tab where the user invokes AVD. |
 | `scripting` | Inject the local detector only after the user presses Scan. |
-| `downloads` | Start and display browser-managed downloads. |
+| `downloads` | Start downloads and display AVD download status. |
+| `storage` | Store only the IDs of downloads initiated by AVD. |
 
 No broad host permission is requested.
 
