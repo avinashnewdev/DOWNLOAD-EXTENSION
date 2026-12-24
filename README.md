@@ -4,8 +4,8 @@
 
 ## What is included
 
-- Direct video: MP4, M4V, MOV, WebM and OGV.
-- Direct audio: MP3, M4A, AAC, WAV, FLAC, OPUS, OGA/OGG, WMA, AIFF and MIDI.
+- Direct video: MP4, M4V, MOV, WebM, OGV, MKV, AVI, WMV, FLV, MPEG/MPG, 3GP/3G2, M2V, OGM, DIVX, ASF, MXF and F4V.
+- Direct audio: MP3, M4A/M4B, AAC, WAV, FLAC, OPUS, OGA/OGG, WMA, AIFF, MIDI, AMR, APE, AC3/EAC3, CAF, RealAudio, AU, WV, TTA and DSD (DSF/DFF).
 - HLS/M3U8 and DASH/MPD manifest inspection for quality and track metadata.
 - HLS resolution/rendition, alternate audio and subtitle/caption track selection.
 - DASH audio/video representation and text subtitle track selection metadata.
