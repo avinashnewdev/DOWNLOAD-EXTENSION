@@ -13,7 +13,8 @@
 
     players.forEach((player, index) => {
       const mediaHint = player.tagName.toLowerCase() === "audio" ? "audio" : "video";
-      if (player.mediaKeys) protectedPlayerCount++;
+      const hasMediaKeys = Boolean(player.mediaKeys);
+      if (hasMediaKeys) protectedPlayerCount++;
       const candidates = [];
       if (player.currentSrc) candidates.push({ url: player.currentSrc, mimeType: "" });
       const ownSrc = player.getAttribute("src");
@@ -34,12 +35,15 @@
           .trim().slice(0, 120);
         if (item.kind === "file") {
           if (!files.has(item.url)) files.set(item.url, {
-            ...item, title,
+            ...item, title, protectedPlayback: hasMediaKeys,
             width: mediaHint === "video" ? player.videoWidth || null : null,
             height: mediaHint === "video" ? player.videoHeight || null : null
           });
+          else if (hasMediaKeys) files.get(item.url).protectedPlayback = true;
         } else if (!streams.has(item.url)) {
-          streams.set(item.url, { ...item, title });
+          streams.set(item.url, { ...item, title, protectedPlayback: hasMediaKeys });
+        } else if (hasMediaKeys) {
+          streams.get(item.url).protectedPlayback = true;
         }
       }
       if (!supported && candidates.length) unsupportedCount++;
