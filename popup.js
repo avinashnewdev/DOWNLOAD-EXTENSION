@@ -144,10 +144,13 @@ async function startAllDownloads() {
 function streamLabel(stream, variant, index) {
   if (stream.kind === "dash") {
     const size = variant.width && variant.height ? variant.width + "×" + variant.height : "Video track";
-    return size + (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "") +
+    return (variant.name ? variant.name + " · " : "") + size +
+      (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "") +
       (variant.codecs ? " · " + variant.codecs : "") + " · #" + (index + 1);
   }
-  return (variant.height ? variant.height + "p" : "Unknown resolution") +
+  return (variant.name ? variant.name + " · " : "") +
+    (variant.height ? variant.height + "p" : "Unknown resolution") +
+    (variant.frameRate ? " · " + variant.frameRate + " fps" : "") +
     (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "");
 }
 
