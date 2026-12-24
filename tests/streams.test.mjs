@@ -109,10 +109,11 @@ test("parses DASH text subtitle representations", () => {
 });
 
 test("detects HLS session-key protection", () => {
-  const result = parser.getHlsProtection("#EXTM3U\\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES");
+  const result = parser.getHlsProtection("#EXTM3U\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES");
   assert.equal(result.protected, true);
 });
-\ntest("rejects malformed manifests and unsafe relative URLs", () => {
+
+test("rejects malformed manifests and unsafe relative URLs", () => {
   assert.throws(() => parser.parseHls("not a playlist", "https://cdn.example.test/a.m3u8"));
   assert.equal(parser.resolveUrl("https://cdn.example.test/a.m3u8", "javascript:alert(1)"), null);
 });
