@@ -62,7 +62,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           return;
         }
 
-        sendResponse({ ok: true, downloadId });
+        // Keep only AVD-created download IDs; never enumerate the user's
+        // unrelated browser downloads.
+        chrome.storage.local.get({ avdDownloadIds: [] }, (data) => {
+          const previous = Array.isArray(data.avdDownloadIds)
+            ? data.avdDownloadIds
+            : [];
+
+          const ids = [
+            downloadId,
+            ...previous.filter((id) => Number.isInteger(id) && id !== downloadId)
+          ].slice(0, 10);
+
+          chrome.storage.local.set({ avdDownloadIds: ids }, () => {
+            sendResponse({ ok: true, downloadId });
+          });
+        });
       }
     );
   });
