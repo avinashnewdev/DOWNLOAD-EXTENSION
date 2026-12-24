@@ -134,12 +134,17 @@ def mux_stream(message, output_stream):
     manifest_url = str(message.get("manifestUrl", ""))
     variant_url = str(message.get("variantUrl", manifest_url))
     audio_url = str(message.get("audioUrl", "") or "")
+    subtitle_url = str(message.get("subtitleUrl", "") or "")
+    media_type = str(message.get("mediaType", "video")).lower()
     if kind not in ("hls", "dash"):
         raise ValueError("Only HLS and DASH manifests are accepted.")
+    if media_type not in ("audio", "video"):
+        raise ValueError("Unsupported media type.")
     for url in (manifest_url, variant_url):
         if not is_public_http_url(url):
             raise ValueError("Stream URL is not a public HTTP/HTTPS URL.")
 
+    # Re-check protection in the local helper even if the browser parser already checked it.
     verify_unencrypted_manifest(manifest_url, kind)
     if kind == "hls" and variant_url != manifest_url:
         verify_unencrypted_manifest(variant_url, "hls")
@@ -147,32 +152,81 @@ def mux_stream(message, output_stream):
         if kind != "hls" or not is_public_http_url(audio_url):
             raise ValueError("Invalid alternate audio URL.")
         verify_unencrypted_manifest(audio_url, "hls")
+    if subtitle_url:
+        if kind != "hls" or not is_public_http_url(subtitle_url):
+            raise ValueError("Invalid HLS subtitle playlist URL.")
+        verify_unencrypted_manifest(subtitle_url, "hls")
+    if media_type == "audio" and subtitle_url:
+        raise ValueError("Subtitle muxing is available only for video output.")
 
-    output_path = choose_output(message.get("suggestedName", "AVD-media.mp4"))
+    suggested_name = message.get(
+        "suggestedName", "AVD-audio.m4a" if media_type == "audio" else "AVD-video.mp4"
+    )
+    output_path = choose_output(suggested_name)
     if not output_path:
         raise RuntimeError("Save operation was cancelled.")
     if Path(output_path).suffix.lower() not in (".mp4", ".m4a"):
-        selected_suffix = Path(message.get("suggestedName", "AVD-media.mp4")).suffix.lower()
-        output_path += selected_suffix if selected_suffix in (".mp4", ".m4a") else ".mp4"
+        selected_suffix = Path(suggested_name).suffix.lower()
+        output_path += selected_suffix if selected_suffix in (".mp4", ".m4a") else (
+            ".m4a" if media_type == "audio" else ".mp4"
+        )
 
     executable = ffmpeg_path()
-    args = [
-        executable, "-hide_banner", "-nostdin", "-y",
-        "-protocol_whitelist", "http,https,tcp,tls",
-        "-i", variant_url if kind == "hls" else manifest_url
-    ]
+    protocol_whitelist = "http,https,tcp,tls"
+    args = [executable, "-hide_banner", "-nostdin", "-y"]
+
+    def add_input(url):
+        args.extend(["-protocol_whitelist", protocol_whitelist, "-i", url])
+
+    main_input = variant_url if kind == "hls" else manifest_url
+    add_input(main_input)
+
+    next_input_index = 1
+    audio_input_index = None
+    subtitle_input_index = None
+    if audio_url:
+        audio_input_index = next_input_index
+        next_input_index += 1
+        add_input(audio_url)
+    if subtitle_url:
+        subtitle_input_index = next_input_index
+        next_input_index += 1
+        add_input(subtitle_url)
 
     video_track = max(0, min(int(message.get("videoTrack", 0)), 99))
     audio_track = max(0, min(int(message.get("audioTrack", 0)), 99))
-    if audio_url:
-        args += ["-i", audio_url, "-map", "0:v:0?", "-map", "1:a:0?"]
-    elif kind == "hls":
-        args += ["-map", "0:v:0?", "-map", "0:a:" + str(audio_track) + "?"]
-    else:
-        args += ["-map", "0:v:" + str(video_track) + "?", "-map", "0:a:" + str(audio_track) + "?"]
+    subtitle_track = int(message.get("subtitleTrack", -1))
+    subtitle_track = max(-1, min(subtitle_track, 99))
 
+    if media_type == "audio":
+        if audio_input_index is not None:
+            args += ["-map", str(audio_input_index) + ":a:0?"]
+        else:
+            args += ["-map", "0:a:" + str(audio_track) + "?"]
+    else:
+        if kind == "hls":
+            args += ["-map", "0:v:0?"]
+        else:
+            args += ["-map", "0:v:" + str(video_track) + "?"]
+        if audio_input_index is not None:
+            args += ["-map", str(audio_input_index) + ":a:0?"]
+        else:
+            args += ["-map", "0:a:" + str(audio_track) + "?"]
+
+    has_subtitles = False
+    if media_type == "video":
+        if subtitle_input_index is not None:
+            args += ["-map", str(subtitle_input_index) + ":s:0?"]
+            has_subtitles = True
+        elif kind == "dash" and subtitle_track >= 0:
+            args += ["-map", "0:s:" + str(subtitle_track) + "?"]
+            has_subtitles = True
+
+    args += ["-c", "copy"]
+    if has_subtitles:
+        args += ["-c:s", "mov_text"]
     args += [
-        "-c", "copy", "-movflags", "+faststart",
+        "-movflags", "+faststart",
         "-progress", "pipe:1", "-nostats", output_path
     ]
 
@@ -194,7 +248,6 @@ def mux_stream(message, output_stream):
     if exit_code != 0:
         raise RuntimeError("FFmpeg could not mux this stream (exit code " + str(exit_code) + ").")
     return {"type": "complete", "filename": Path(output_path).name}
-
 
 def handle(message, output_stream):
     if not isinstance(message, dict) or message.get("action") != "mux":
