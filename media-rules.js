@@ -5,10 +5,10 @@
   const AUDIO_EXTENSIONS = new Set([
     "mp3", "m4a", "aac", "wav", "flac", "opus", "oga", "ogg",
     "wma", "aif", "aiff", "mid", "midi", "amr", "ape", "ac3", "eac3",
-    "caf", "m4b", "ra", "au", "wv", "tta", "dsf", "dff", "mka", "spx", "voc"
+    "caf", "m4b", "ra", "au", "wv", "tta", "dsf", "dff", "mka", "spx", "voc", "alac"
   ]);
   const SUBTITLE_EXTENSIONS = new Set([
-    "vtt", "srt", "ass", "ssa", "ttml", "dfxp", "sbv", "sub", "scc", "lrc"
+    "vtt", "srt", "ass", "ssa", "ttml", "dfxp", "sbv", "sub", "scc", "lrc", "smi", "sami", "itt", "cap", "stl", "mpl", "pjs"
   ]);
   const ALLOWED_EXTENSIONS = new Set([
     ...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS, ...SUBTITLE_EXTENSIONS
@@ -53,6 +53,7 @@
     "audio/ac3": { extension: "ac3", mediaType: "audio" },
     "audio/eac3": { extension: "eac3", mediaType: "audio" },
     "audio/x-caf": { extension: "caf", mediaType: "audio" },
+    "audio/x-alac": { extension: "alac", mediaType: "audio" },
     "audio/x-pn-realaudio": { extension: "ra", mediaType: "audio" },
     "audio/basic": { extension: "au", mediaType: "audio" },
     "audio/vnd.wave": { extension: "wav", mediaType: "audio" },
