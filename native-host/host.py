@@ -71,7 +71,7 @@ def fetch_manifest(url):
     if not is_public_http_url(url):
         raise ValueError("Only public HTTP/HTTPS manifest URLs are accepted.")
     opener = urllib.request.build_opener(SafeRedirectHandler())
-    request = urllib.request.Request(url, headers={"User-Agent": "AVD-Video-Downloader/2.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "AVD-Media-Downloader/2.0"})
     with opener.open(request, timeout=20) as response:
         final_url = response.geturl()
         if not is_public_http_url(final_url):
@@ -108,10 +108,10 @@ def choose_output(suggested_name):
         root.withdraw()
         root.attributes("-topmost", True)
         output = filedialog.asksaveasfilename(
-            title="Save AVD video",
-            initialfile=Path(suggested_name or "AVD-video.mp4").name,
-            defaultextension=".mp4",
-            filetypes=[("MP4 video", "*.mp4"), ("All files", "*.*")]
+            title="Save AVD media",
+            initialfile=Path(suggested_name or "AVD-media.mp4").name,
+            defaultextension=Path(suggested_name or "AVD-media.mp4").suffix or ".mp4",
+            filetypes=[("M4A audio", "*.m4a"), ("MP4 audio/video", "*.mp4"), ("All files", "*.*")]
         )
         root.destroy()
         return output
@@ -148,11 +148,12 @@ def mux_stream(message, output_stream):
             raise ValueError("Invalid alternate audio URL.")
         verify_unencrypted_manifest(audio_url, "hls")
 
-    output_path = choose_output(message.get("suggestedName", "AVD-video.mp4"))
+    output_path = choose_output(message.get("suggestedName", "AVD-media.mp4"))
     if not output_path:
         raise RuntimeError("Save operation was cancelled.")
-    if Path(output_path).suffix.lower() != ".mp4":
-        output_path += ".mp4"
+    if Path(output_path).suffix.lower() not in (".mp4", ".m4a"):
+        selected_suffix = Path(message.get("suggestedName", "AVD-media.mp4")).suffix.lower()
+        output_path += selected_suffix if selected_suffix in (".mp4", ".m4a") else ".mp4"
 
     executable = ffmpeg_path()
     args = [
