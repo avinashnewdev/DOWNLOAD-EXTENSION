@@ -1,0 +1,307 @@
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  background: #101010;
+  color: #f5f5f5;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 380px;
+  min-height: 420px;
+  margin: 0;
+  background: #101010;
+}
+
+button {
+  font: inherit;
+}
+
+.app-shell {
+  padding: 17px;
+}
+
+.topbar,
+.brand,
+.section-heading,
+.video-meta,
+.recent-item {
+  display: flex;
+  align-items: center;
+}
+
+.topbar,
+.section-heading {
+  justify-content: space-between;
+}
+
+.brand {
+  gap: 11px;
+}
+
+.brand-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.eyebrow {
+  margin: 0 0 3px;
+  color: #ef4444;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.35px;
+}
+
+.version {
+  padding: 5px 8px;
+  border: 1px solid #343434;
+  border-radius: 6px;
+  color: #aaa;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.intro {
+  margin: 17px 0 13px;
+}
+
+.intro p {
+  margin: 0;
+  color: #dedede;
+  font-size: 12px;
+}
+
+.intro .privacy-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  color: #929292;
+  font-size: 10px;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e44343;
+}
+
+.primary-button,
+.download-button {
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #d92332;
+  font-weight: 750;
+  cursor: pointer;
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+.primary-button {
+  width: 100%;
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.primary-button span {
+  margin-right: 7px;
+  font-size: 18px;
+  vertical-align: -1px;
+}
+
+.primary-button:hover,
+.download-button:hover {
+  background: #f02d3c;
+}
+
+.primary-button:active,
+.download-button:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.status {
+  min-height: 32px;
+  padding: 10px 2px 5px;
+  color: #a5a5a5;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.status.error {
+  color: #ff8585;
+}
+
+.section {
+  margin-top: 13px;
+}
+
+.section-heading {
+  margin-bottom: 9px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  color: #f1f1f1;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.count {
+  min-width: 22px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #292929;
+  color: #eee;
+  text-align: center;
+  font-size: 10px;
+}
+
+.video-list,
+.recent-list {
+  display: grid;
+  gap: 8px;
+}
+
+.video-card {
+  padding: 10px;
+  border: 1px solid #303030;
+  border-radius: 9px;
+  background: #191919;
+}
+
+.video-title {
+  overflow: hidden;
+  margin: 0;
+  color: #f4f4f4;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.video-file {
+  margin: 5px 0 9px;
+  color: #929292;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.video-meta {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.format {
+  color: #ef7777;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+
+.download-button {
+  min-width: 94px;
+  padding: 7px 10px;
+  font-size: 10px;
+}
+
+.download-button.done {
+  background: #303030;
+  color: #d9d9d9;
+}
+
+.hint {
+  margin: 8px 1px 0;
+  color: #a0a0a0;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.text-button {
+  padding: 3px 0 3px 8px;
+  border: 0;
+  background: transparent;
+  color: #ef7777;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.recent-section {
+  padding-top: 12px;
+  border-top: 1px solid #292929;
+}
+
+.recent-item {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 7px;
+  background: #191919;
+}
+
+.recent-name {
+  overflow: hidden;
+  color: #ddd;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-status {
+  flex: 0 0 auto;
+  color: #999;
+  font-size: 9px;
+}
+
+.recent-status.complete {
+  color: #80d6a0;
+}
+
+.recent-status.interrupted {
+  color: #ff8585;
+}
+
+.empty-state {
+  margin: 0;
+  padding: 8px 2px;
+  color: #777;
+  font-size: 10px;
+}
+
+.footer {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid #292929;
+  color: #717171;
+  font-size: 9px;
+  line-height: 1.4;
+}
+
+[hidden] {
+  display: none !important;
+}
