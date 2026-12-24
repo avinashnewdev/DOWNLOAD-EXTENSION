@@ -17,7 +17,7 @@ This optional Windows helper is used only for user-authorized, non-DRM HLS/DASH 
 4. Run: .\Install-NativeHost.ps1 -ExtensionId YOUR_EXTENSION_ID
 5. For two different browser IDs, pass both: .\Install-NativeHost.ps1 -ExtensionId CHROME_ID,EDGE_ID
 6. Restart the browser.
-7. In AVD, Analyze the non-DRM manifest, choose a rendition/audio track, and press Mux selected stream.
+7. In AVD, Analyze the non-DRM manifest, choose a rendition, audio track and optional subtitle track, and press Mux selected stream.
 8. Approve the optional Native Messaging permission.
 
 ## Security boundaries
@@ -31,7 +31,7 @@ This optional Windows helper is used only for user-authorized, non-DRM HLS/DASH 
 - Browser cookies, page storage and private authentication headers are not forwarded.
 - Do not use this helper to bypass subscriptions, DRM, paywalls, login restrictions or website rules.
 
-The helper is optional and has not been browser-tested on your PC. Some providers use manifest features or codecs that FFmpeg may not support; the helper reports those errors instead of attempting DRM workarounds.
+The helper is optional and has not been browser-tested on your PC. For HLS, a selected subtitle rendition is passed as a separate input; for DASH, the selected text representation is mapped from the MPD. MP4 captions are muxed as mov_text. Some providers use manifest features or codecs that FFmpeg may not support; the helper reports those errors instead of attempting DRM workarounds.
 
 ## Uninstall
 

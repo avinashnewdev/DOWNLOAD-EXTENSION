@@ -68,10 +68,16 @@ function renderFiles() {
     actions.className = "download-actions";
     const sizeButton = textElement("button", "small-button", "Check size");
     sizeButton.type = "button";
-    sizeButton.addEventListener("click", () => checkSize(file, size, sizeButton));
-    const downloadButton = textElement("button", "download-button", "Download");
+    const downloadButton = textElement("button", "download-button", file.protectedPlayback ? "Protected" : "Download");
     downloadButton.type = "button";
-    downloadButton.addEventListener("click", () => startDownload(file, downloadButton));
+    if (file.protectedPlayback) {
+      sizeButton.disabled = true;
+      downloadButton.disabled = true;
+      size.textContent = "Protected playback detected; AVD will not download this media source.";
+    } else {
+      sizeButton.addEventListener("click", () => checkSize(file, size, sizeButton));
+      downloadButton.addEventListener("click", () => startDownload(file, downloadButton));
+    }
     actions.append(sizeButton, downloadButton);
     meta.append(actions);
     card.append(title, url, size, meta);
@@ -120,11 +126,18 @@ async function startDownload(file, button) {
 
 async function startAllDownloads() {
   const button = $("downloadAll");
-  if (!directFiles.length) return;
+  const downloadableFiles = directFiles.filter(file => !file.protectedPlayback);
+  const protectedCount = directFiles.length - downloadableFiles.length;
+  if (!downloadableFiles.length) {
+    status(protectedCount
+      ? "All detected direct sources are marked as protected playback; no downloads were started."
+      : "No direct media files were found.");
+    return;
+  }
   button.disabled = true;
   let started = 0;
   let failed = 0;
-  for (const file of directFiles) {
+  for (const file of downloadableFiles) {
     try {
       const result = await send({
         type: "AVD_DOWNLOAD", tabId: activeTabId,
@@ -137,29 +150,42 @@ async function startAllDownloads() {
     }
   }
   button.disabled = false;
-  status("Started " + started + " download(s)" + (failed ? "; " + failed + " could not start." : "."));
+  status("Started " + started + " download(s)" + (failed ? "; " + failed + " could not start." : ".") +
+    (protectedCount ? " Skipped " + protectedCount + " protected source(s)." : ""));
   await refreshDownloads();
 }
 
 function streamLabel(stream, variant, index) {
   if (stream.kind === "dash") {
     const size = variant.width && variant.height ? variant.width + "×" + variant.height : "Video track";
-    return size + (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "") +
+    return (variant.name ? variant.name + " · " : "") + size +
+      (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "") +
       (variant.codecs ? " · " + variant.codecs : "") + " · #" + (index + 1);
   }
-  return (variant.height ? variant.height + "p" : "Unknown resolution") +
+  return (variant.name ? variant.name + " · " : "") +
+    (variant.height ? variant.height + "p" : "Unknown resolution") +
+    (variant.frameRate ? " · " + variant.frameRate + " fps" : "") +
     (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "");
 }
 
 function renderStreamCard(entry) {
   const card = document.createElement("article");
   card.className = "card";
-  card.append(textElement("p", "file-title", entry.title || (entry.mediaType === "audio" ? "Streaming audio" : "Streaming video")));
-  card.append(textElement("p", "file-url", entry.filename + " · " + (entry.mediaType || "media").toUpperCase() + " · " + entry.kind.toUpperCase()));
-  const analyze = textElement("button", "secondary", entry.parsed ? "Re-analyze" : "Analyze manifest");
+  card.append(textElement("p", "file-title", entry.title ||
+    (entry.mediaType === "audio" ? "Streaming audio" : "Streaming video")));
+  card.append(textElement("p", "file-url",
+    entry.filename + " · " + (entry.mediaType || "media").toUpperCase() + " · " + entry.kind.toUpperCase()));
+  const analyze = textElement("button", "secondary",
+    entry.protectedPlayback ? "Protected playback" : (entry.parsed ? "Re-analyze" : "Analyze manifest"));
   analyze.type = "button";
   const resultBox = document.createElement("div");
   resultBox.className = "stream-result";
+  if (entry.protectedPlayback) {
+    analyze.disabled = true;
+    const warning = textElement("p", "hint error",
+      "This player exposes browser EME keys. AVD will not download or decrypt its media.");
+    resultBox.append(warning);
+  }
   analyze.addEventListener("click", async () => {
     analyze.disabled = true;
     analyze.textContent = "Requesting access…";
@@ -171,12 +197,14 @@ function renderStreamCard(entry) {
       entry.parsed = result.parsed;
       entry.finalUrl = result.finalUrl;
       renderStreamOptions(entry, resultBox);
-      status("Manifest analyzed. Select a quality and audio track.");
+      status(entry.parsed.protected
+        ? "Protected/encrypted stream detected. AVD will not decrypt or download it."
+        : "Manifest analyzed. Select quality, audio and subtitle tracks.");
     } catch (error) {
       status(error.message, true);
     } finally {
       analyze.disabled = false;
-      analyze.textContent = "Analyze manifest";
+      analyze.textContent = entry.parsed ? "Re-analyze" : "Analyze manifest";
     }
   });
   card.append(analyze, resultBox);
@@ -187,19 +215,32 @@ function renderStreamCard(entry) {
 function renderStreamOptions(entry, box) {
   box.replaceChildren();
   const parsed = entry.parsed;
+  if (parsed.protected || entry.protectedPlayback) {
+    const warning = textElement("p", "hint error",
+      parsed.message || "Protected media detected. AVD cannot decrypt or bypass its access controls.");
+    warning.classList.add("error");
+    box.append(warning);
+    return;
+  }
+
   const variants = parsed.variants || [];
   const allAudios = parsed.audioTracks || [];
   const audios = parsed.kind.startsWith("hls")
     ? allAudios.filter(track => track.url)
     : allAudios;
+  const allSubtitles = parsed.subtitleTracks || [];
+  const subtitles = entry.mediaType === "audio" ? [] : (parsed.kind.startsWith("hls")
+    ? allSubtitles.filter(track => track.url)
+    : allSubtitles);
 
   const grid = document.createElement("div");
   grid.className = "stream-selects";
-  const videoLabel = document.createElement("label");
-  videoLabel.className = "field";
-  videoLabel.append(textElement("span", "", variants.length ? "Quality / video track" : (entry.mediaType === "audio" ? "Audio stream" : "Main media stream")));
-  const videoSelect = document.createElement("select");
+  let videoSelect = null;
   if (variants.length) {
+    const videoLabel = document.createElement("label");
+    videoLabel.className = "field";
+    videoLabel.append(textElement("span", "", "Quality / video track"));
+    videoSelect = document.createElement("select");
     variants.forEach((variant, index) => {
       const option = document.createElement("option");
       option.value = String(index);
@@ -209,33 +250,79 @@ function renderStreamOptions(entry, box) {
     const best = variants.reduce((bestIndex, item, i) =>
       (item.bandwidth || 0) > (variants[bestIndex].bandwidth || 0) ? i : bestIndex, 0);
     videoSelect.value = String(best);
+    videoLabel.append(videoSelect);
+    grid.append(videoLabel);
   } else {
-    const option = document.createElement("option");
-    option.value = "0";
-    option.textContent = entry.mediaType === "audio" ? "Main audio playlist" : "Main media playlist";
-    videoSelect.append(option);
+    grid.append(textElement("p", "hint",
+      entry.mediaType === "audio" ? "Audio-only stream detected." : "Single/main media rendition detected."));
   }
-  videoLabel.append(videoSelect);
 
   const audioLabel = document.createElement("label");
   audioLabel.className = "field";
   audioLabel.append(textElement("span", "", "Audio track"));
   const audioSelect = document.createElement("select");
-  const automatic = document.createElement("option");
-  automatic.value = "-1";
-  automatic.textContent = "Default / in-band audio";
-  audioSelect.append(automatic);
-  audios.forEach((track, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = (track.name || track.language || "Audio " + (index + 1)) +
-      (track.language ? " · " + track.language : "");
-    audioSelect.append(option);
-  });
-  const defaultAudio = audios.findIndex(track => track.isDefault);
-  if (defaultAudio >= 0) audioSelect.value = String(defaultAudio);
   audioLabel.append(audioSelect);
-  grid.append(videoLabel, audioLabel);
+  grid.append(audioLabel);
+
+  let subtitleSelect = null;
+  if (entry.mediaType === "audio") {
+    grid.append(textElement("p", "hint", "Subtitle muxing is not available for audio-only output."));
+  } else if (!allSubtitles.length) {
+    grid.append(textElement("p", "hint", "Subtitles/captions: none declared in this manifest."));
+  } else {
+    const subtitleLabel = document.createElement("label");
+    subtitleLabel.className = "field";
+    subtitleLabel.append(textElement("span", "", "Subtitle / captions"));
+    subtitleSelect = document.createElement("select");
+    subtitleLabel.append(subtitleSelect);
+    grid.append(subtitleLabel);
+  }
+
+  function activeVariant() {
+    return videoSelect ? variants[Number(videoSelect.value)] || null : null;
+  }
+
+  function fillTrackOptions(select, tracks, noTrackLabel, labelPrefix) {
+    const previous = select.value;
+    select.replaceChildren();
+    const none = document.createElement("option");
+    none.value = "-1";
+    none.textContent = noTrackLabel;
+    select.append(none);
+    tracks.forEach((track, index) => {
+      const option = document.createElement("option");
+      option.value = String(Number.isInteger(track.index) ? track.index : index);
+      option.textContent = (track.name || track.language || labelPrefix + " " + (index + 1)) +
+        (track.language && track.language !== "und" ? " · " + track.language : "") +
+        (track.forced ? " · Forced" : "");
+      select.append(option);
+    });
+    const hasPrevious = tracks.some((track, index) =>
+      String(Number.isInteger(track.index) ? track.index : index) === previous);
+    if (hasPrevious) {
+      select.value = previous;
+    } else {
+      const defaultTrack = tracks.find(track => track.isDefault);
+      if (defaultTrack) select.value = String(defaultTrack.index);
+    }
+  }
+
+  function syncTrackGroups() {
+    const variant = activeVariant();
+    const audioTracks = variant?.audioGroup
+      ? audios.filter(track => track.groupId === variant.audioGroup)
+      : audios;
+    const subtitleTracks = variant?.subtitleGroup
+      ? subtitles.filter(track => track.groupId === variant.subtitleGroup)
+      : subtitles;
+    fillTrackOptions(audioSelect, audioTracks, "Default / in-band audio", "Audio");
+    if (subtitleSelect) {
+      fillTrackOptions(subtitleSelect, subtitleTracks, "No subtitles", "Subtitle");
+    }
+  }
+
+  if (videoSelect) videoSelect.addEventListener("change", syncTrackGroups);
+  syncTrackGroups();
 
   const hint = textElement("p", "hint",
     parsed.message + " Only authorized, unencrypted streams can be muxed. Some codecs/providers may not be supported by FFmpeg.");
@@ -245,24 +332,38 @@ function renderStreamOptions(entry, box) {
     mux.disabled = true;
     mux.textContent = "Starting helper…";
     try {
-      const chosenVideo = variants[Number(videoSelect.value)] || null;
+      const chosenVideo = videoSelect ? variants[Number(videoSelect.value)] || null : null;
       const chosenAudioIndex = Number(audioSelect.value);
-      const chosenAudio = chosenAudioIndex >= 0 ? audios[chosenAudioIndex] : null;
-      const streamUrls = [entry.url, chosenVideo?.url || "", chosenAudio?.url || ""].filter(Boolean);
+      const chosenAudio = chosenAudioIndex >= 0
+        ? audios.find(track => Number(track.index) === chosenAudioIndex) || null
+        : null;
+      const chosenSubtitleIndex = subtitleSelect ? Number(subtitleSelect.value) : -1;
+      const chosenSubtitle = chosenSubtitleIndex >= 0
+        ? subtitles.find(track => Number(track.index) === chosenSubtitleIndex) || null
+        : null;
+      const subtitleUrl = parsed.kind.startsWith("hls") ? (chosenSubtitle?.url || "") : "";
+      const subtitleTrack = parsed.kind === "dash" ? (chosenSubtitle?.index ?? -1) : -1;
+      const streamUrls = [
+        entry.url, chosenVideo?.url || "", chosenAudio?.url || "", subtitleUrl
+      ].filter(Boolean);
       const origins = [...new Set(streamUrls.map(url => new URL(url).origin + "/*"))];
       const granted = await chrome.permissions.request({
         permissions: ["nativeMessaging"],
         origins
       });
       if (!granted) throw new Error("Native Messaging and selected stream host permissions were not granted.");
+      const audioOnly = entry.mediaType === "audio";
       const result = await send({
         type: "AVD_MUX_STREAM",
         url: entry.url,
         variantUrl: chosenVideo?.url || entry.url,
         audioUrl: chosenAudio?.url || "",
+        subtitleUrl,
+        subtitleTrack,
+        mediaType: entry.mediaType || "video",
         videoTrack: chosenVideo?.index || 0,
-        audioTrack: chosenAudio?.index || 0,
-        filename: entry.filename.replace(/\.(m3u8|mpd|mp4)$/i, entry.mediaType === "audio" || (!variants.length && allAudios.length) ? ".m4a" : ".mp4")
+        audioTrack: chosenAudio?.index ?? 0,
+        filename: entry.filename.replace(/\.(m3u8|mpd|mp4|m4a)$/i, audioOnly ? ".m4a" : ".mp4")
       });
       if (!result?.ok) throw new Error(result?.error || "Native FFmpeg helper failed.");
       status("Saved stream: " + result.filename);
@@ -302,10 +403,11 @@ async function scanPage() {
     streamEntries = (result.streams || []).map(stream => ({ ...stream }));
     renderFiles();
     renderStreams();
-    status("Found " + directFiles.length + " direct media file(s) and " +
+    status("Found " + directFiles.length + " direct media/subtitle file(s) and " +
       streamEntries.length + " stream manifest(s). " +
       (result.unsupportedCount ? result.unsupportedCount + " media player(s) were unsupported." : "") +
-      (result.isYouTubePage ? " YouTube: use its official Download option where available, or YouTube Studio for your own uploads; AVD does not extract protected streams." : ""));
+      (result.protectedPlayerCount ? " " + result.protectedPlayerCount + " player(s) report protected playback." : "") +
+      (result.isYouTubePage ? " YouTube: use its official Download option where available, or YouTube Studio for your own uploads." : ""));
   } catch (error) {
     status(error.message || "Could not scan this page.", true);
   } finally {

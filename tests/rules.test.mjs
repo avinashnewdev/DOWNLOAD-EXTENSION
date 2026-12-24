@@ -8,6 +8,15 @@ const context = { URL };
 vm.runInNewContext(source, context);
 const rules = context.AVDMediaRules;
 
+test("accepts common direct video containers", () => {
+  for (const extension of ["mkv", "avi", "wmv", "flv", "mpeg", "mpg", "3gp", "3g2", "m2v", "ogm", "mxf", "f4v"]) {
+    const result = rules.classifyMedia("https://cdn.example.test/movie." + extension);
+    assert.equal(result.kind, "file");
+    assert.equal(result.mediaType, "video");
+    assert.equal(result.extension, extension);
+  }
+});
+
 test("accepts direct MP4 URL with signed query", () => {
   const result = rules.classifyMedia("https://cdn.example.test/movie.mp4?token=abc");
   assert.equal(result.kind, "file");
@@ -24,7 +33,7 @@ test("accepts direct WebM and extensionless video MIME", () => {
 });
 
 test("accepts common direct audio formats", () => {
-  for (const extension of ["mp3", "m4a", "aac", "wav", "flac", "opus", "ogg", "wma"]) {
+  for (const extension of ["mp3", "m4a", "aac", "wav", "flac", "opus", "ogg", "wma", "amr", "ape", "ac3", "eac3", "caf", "m4b", "dsf", "dff"]) {
     const result = rules.classifyMedia("https://cdn.example.test/track." + extension);
     assert.equal(result.kind, "file");
     assert.equal(result.mediaType, "audio");
@@ -39,6 +48,21 @@ test("classifies extensionless audio by MIME and preserves video MIME", () => {
   const video = rules.classifyMedia("https://cdn.example.test/play?id=2", "video/mp4");
   assert.equal(video.extension, "mp4");
   assert.equal(video.mediaType, "video");
+});
+
+test("accepts direct subtitle and caption files", () => {
+  for (const extension of ["vtt", "srt", "ass", "ssa", "ttml", "sbv", "scc", "lrc", "smi", "sami", "itt", "cap", "stl", "mpl", "pjs"]) {
+    const result = rules.classifyMedia("https://cdn.example.test/captions." + extension);
+    assert.equal(result.kind, "file");
+    assert.equal(result.mediaType, "subtitle");
+    assert.equal(result.extension, extension);
+  }
+});
+
+test("classifies extensionless subtitles by MIME type", () => {
+  const result = rules.classifyMedia("https://cdn.example.test/captions?id=1", "text/vtt");
+  assert.equal(result.extension, "vtt");
+  assert.equal(result.mediaType, "subtitle");
 });
 
 test("classifies HLS and DASH manifests", () => {

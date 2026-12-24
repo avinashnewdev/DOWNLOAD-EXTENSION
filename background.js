@@ -166,7 +166,7 @@ function muxStream(message, sendResponse) {
   if (!media || !["hls", "dash"].includes(media.kind)) {
     return replyError(sendResponse, "Invalid stream manifest.");
   }
-  const streamUrls = [media.url, message.variantUrl || media.url, message.audioUrl || ""].filter(Boolean);
+  const streamUrls = [media.url, message.variantUrl || media.url, message.audioUrl || "", message.subtitleUrl || ""].filter(Boolean);
   const origins = [...new Set(streamUrls.map(url => {
     try { return new URL(url).origin + "/*"; } catch { return ""; }
   }).filter(Boolean))];
@@ -224,7 +224,10 @@ function muxStream(message, sendResponse) {
         audioUrl: message.audioUrl || "",
         videoTrack: Number(message.videoTrack || 0),
         audioTrack: Number(message.audioTrack || 0),
-        suggestedName: message.filename || "AVD-video.mp4"
+        subtitleTrack: Number.isInteger(Number(message.subtitleTrack)) ? Number(message.subtitleTrack) : -1,
+        subtitleUrl: message.subtitleUrl || "",
+        mediaType: message.mediaType === "audio" ? "audio" : "video",
+        suggestedName: message.filename || (message.mediaType === "audio" ? "AVD-audio.m4a" : "AVD-video.mp4")
       });
     });
   });

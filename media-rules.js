@@ -1,12 +1,18 @@
 "use strict";
 
 (() => {
-  const VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "ogv"]);
+  const VIDEO_EXTENSIONS = new Set(["mp4", "m4v", "mov", "webm", "ogv", "mkv", "avi", "wmv", "flv", "mpeg", "mpg", "mpe", "3gp", "3g2", "m2v", "ogm", "divx", "asf", "mxf", "f4v"]);
   const AUDIO_EXTENSIONS = new Set([
     "mp3", "m4a", "aac", "wav", "flac", "opus", "oga", "ogg",
-    "wma", "aif", "aiff", "mid", "midi"
+    "wma", "aif", "aiff", "mid", "midi", "amr", "ape", "ac3", "eac3",
+    "caf", "m4b", "ra", "au", "wv", "tta", "dsf", "dff", "mka", "spx", "voc", "alac"
   ]);
-  const ALLOWED_EXTENSIONS = new Set([...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS]);
+  const SUBTITLE_EXTENSIONS = new Set([
+    "vtt", "srt", "ass", "ssa", "ttml", "dfxp", "sbv", "sub", "scc", "lrc", "smi", "sami", "itt", "cap", "stl", "mpl", "pjs"
+  ]);
+  const ALLOWED_EXTENSIONS = new Set([
+    ...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS, ...SUBTITLE_EXTENSIONS
+  ]);
   const MANIFEST_EXTENSIONS = new Set(["m3u8", "mpd"]);
   const BLOCKED_EXTENSIONS = new Set([
     "m4s", "ts", "m2ts", "m3u", "key", "ism", "isml", "f4m"
@@ -17,6 +23,14 @@
     "video/quicktime": { extension: "mov", mediaType: "video" },
     "video/webm": { extension: "webm", mediaType: "video" },
     "video/ogg": { extension: "ogv", mediaType: "video" },
+    "video/x-matroska": { extension: "mkv", mediaType: "video" },
+    "video/x-msvideo": { extension: "avi", mediaType: "video" },
+    "video/x-ms-wmv": { extension: "wmv", mediaType: "video" },
+    "video/x-flv": { extension: "flv", mediaType: "video" },
+    "video/mpeg": { extension: "mpeg", mediaType: "video" },
+    "video/3gpp": { extension: "3gp", mediaType: "video" },
+    "video/3gpp2": { extension: "3g2", mediaType: "video" },
+    "video/x-mxf": { extension: "mxf", mediaType: "video" },
     "audio/mpeg": { extension: "mp3", mediaType: "audio" },
     "audio/mp3": { extension: "mp3", mediaType: "audio" },
     "audio/mp4": { extension: "m4a", mediaType: "audio" },
@@ -33,7 +47,20 @@
     "audio/webm": { extension: "webm", mediaType: "audio" },
     "audio/x-ms-wma": { extension: "wma", mediaType: "audio" },
     "audio/aiff": { extension: "aiff", mediaType: "audio" },
-    "audio/midi": { extension: "midi", mediaType: "audio" }
+    "audio/midi": { extension: "midi", mediaType: "audio" },
+    "audio/amr": { extension: "amr", mediaType: "audio" },
+    "audio/x-ape": { extension: "ape", mediaType: "audio" },
+    "audio/ac3": { extension: "ac3", mediaType: "audio" },
+    "audio/eac3": { extension: "eac3", mediaType: "audio" },
+    "audio/x-caf": { extension: "caf", mediaType: "audio" },
+    "audio/x-alac": { extension: "alac", mediaType: "audio" },
+    "audio/x-pn-realaudio": { extension: "ra", mediaType: "audio" },
+    "audio/basic": { extension: "au", mediaType: "audio" },
+    "audio/vnd.wave": { extension: "wav", mediaType: "audio" },
+    "text/vtt": { extension: "vtt", mediaType: "subtitle" },
+    "application/x-subrip": { extension: "srt", mediaType: "subtitle" },
+    "text/srt": { extension: "srt", mediaType: "subtitle" },
+    "application/ttml+xml": { extension: "ttml", mediaType: "subtitle" }
   });
 
   function safeHttpUrl(rawUrl) {
@@ -90,7 +117,9 @@
     let mediaType;
     if (mime.startsWith("audio/")) mediaType = "audio";
     else if (mime.startsWith("video/")) mediaType = "video";
+    else if (mimeInfo?.mediaType) mediaType = mimeInfo.mediaType;
     else if (mediaHint === "audio" || mediaHint === "video") mediaType = mediaHint;
+    else if (SUBTITLE_EXTENSIONS.has(fileExtension)) mediaType = "subtitle";
     else mediaType = AUDIO_EXTENSIONS.has(fileExtension) ? "audio" : "video";
 
     const rawName = url.pathname.split("/").pop() || "media";

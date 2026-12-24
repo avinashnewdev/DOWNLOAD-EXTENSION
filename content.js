@@ -9,9 +9,12 @@
     const streams = new Map();
     const players = Array.from(document.querySelectorAll("video, audio"));
     let unsupportedCount = 0;
+    let protectedPlayerCount = 0;
 
     players.forEach((player, index) => {
       const mediaHint = player.tagName.toLowerCase() === "audio" ? "audio" : "video";
+      const hasMediaKeys = Boolean(player.mediaKeys);
+      if (hasMediaKeys) protectedPlayerCount++;
       const candidates = [];
       if (player.currentSrc) candidates.push({ url: player.currentSrc, mimeType: "" });
       const ownSrc = player.getAttribute("src");
@@ -32,18 +35,33 @@
           .trim().slice(0, 120);
         if (item.kind === "file") {
           if (!files.has(item.url)) files.set(item.url, {
-            ...item, title,
+            ...item, title, protectedPlayback: hasMediaKeys,
             width: mediaHint === "video" ? player.videoWidth || null : null,
             height: mediaHint === "video" ? player.videoHeight || null : null
           });
+          else if (hasMediaKeys) files.get(item.url).protectedPlayback = true;
         } else if (!streams.has(item.url)) {
-          streams.set(item.url, { ...item, title });
+          streams.set(item.url, { ...item, title, protectedPlayback: hasMediaKeys });
+        } else if (hasMediaKeys) {
+          streams.get(item.url).protectedPlayback = true;
         }
       }
       if (!supported && candidates.length) unsupportedCount++;
     });
 
-    // Include ordinary direct-download links to audio/video files as well.
+    // Expose caption/subtitle tracks declared in standard HTML media markup.
+    document.querySelectorAll("track[src]").forEach((track, index) => {
+      const item = globalThis.AVDMediaRules.classifyMedia(track.src, track.getAttribute("type") || "", "subtitle");
+      if (!item || item.kind !== "file") return;
+      const title = (track.getAttribute("label") || track.getAttribute("srclang") ||
+        "Subtitle " + (index + 1)).trim().slice(0, 120);
+      if (!files.has(item.url)) files.set(item.url, {
+        ...item, title, language: track.getAttribute("srclang") || "und",
+        width: null, height: null
+      });
+    });
+
+    // Include ordinary direct-download links to audio/video/subtitle files.
     document.querySelectorAll("a[href]").forEach(anchor => {
       const item = globalThis.AVDMediaRules.classifyMedia(anchor.href, anchor.type || "");
       if (!item || item.kind !== "file" || files.has(item.url)) return;
@@ -58,10 +76,11 @@
       host === "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com");
 
     return {
-      files: Array.from(files.values()).slice(0, 50),
+      files: Array.from(files.values()).slice(0, 60),
       streams: Array.from(streams.values()).slice(0, 15),
       totalMediaElements: players.length,
       unsupportedCount,
+      protectedPlayerCount,
       isYouTubePage
     };
   }

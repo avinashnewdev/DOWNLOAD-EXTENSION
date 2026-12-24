@@ -11,8 +11,8 @@ const required = [
   "native-host/Uninstall-NativeHost.ps1"
 ];
 
-if (manifest.manifest_version !== 3 || manifest.version !== "2.0.0") {
-  throw new Error("AVD must use Manifest V3 version 2.0.0.");
+if (manifest.manifest_version !== 3 || manifest.version !== "2.1.0") {
+  throw new Error("AVD must use Manifest V3 version 2.1.0.");
 }
 for (const permission of ["activeTab", "scripting", "downloads", "storage"]) {
   if (!manifest.permissions?.includes(permission)) throw new Error("Missing permission: " + permission);
@@ -36,4 +36,4 @@ if (/\s(src|href)=["']https?:\/\//i.test(popup)) {
 }
 const host = await readFile(path.join(root, "native-host/host.py"), "utf8");
 if (!host.includes("shell=False")) throw new Error("Native host must not spawn a command shell.");
-console.log("AVD 2.0 manifest, assets, privacy and native-host structure checks passed.");
+console.log("AVD 2.1 manifest, media detection, privacy and native-host structure checks passed.");

@@ -86,3 +86,5 @@ h1 { margin: 0; font-size: 17px; letter-spacing: -.3px; }
 .download-actions { gap: 5px; margin-top: 8px; flex-wrap: wrap; }
 footer { display: grid; gap: 4px; margin-top: 15px; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 9px; line-height: 1.4; }
 [hidden] { display: none !important; }
+
+.hint.error { color: #ed6673; }

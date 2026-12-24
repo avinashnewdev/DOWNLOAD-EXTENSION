@@ -1,14 +1,16 @@
 # AVD — Video & Audio Downloader
 
-**AVD 2.0** is a Manifest V3 extension for Chrome and Microsoft Edge. It detects direct audio/video media exposed through HTML media elements or ordinary download links, manages browser downloads, and can inspect supported non-DRM HLS/DASH manifests.
+**AVD 2.1** is a Manifest V3 extension for Chrome and Microsoft Edge. It detects direct audio/video media exposed through HTML media elements or ordinary download links, manages browser downloads, and can inspect supported non-DRM HLS/DASH manifests.
 
 ## What is included
 
-- Direct video: MP4, M4V, MOV, WebM and OGV.
-- Direct audio: MP3, M4A, AAC, WAV, FLAC, OPUS, OGA/OGG, WMA, AIFF and MIDI.
+- Direct video: MP4, M4V, MOV, WebM, OGV, MKV, AVI, WMV, FLV, MPEG/MPG, 3GP/3G2, M2V, OGM, DIVX, ASF, MXF and F4V.
+- Direct audio: MP3, M4A/M4B, AAC, WAV, FLAC, OPUS, OGA/OGG, WMA, AIFF, MIDI, AMR, APE, AC3/EAC3, CAF, RealAudio, AU, WV, TTA and DSD (DSF/DFF).
 - HLS/M3U8 and DASH/MPD manifest inspection for quality and track metadata.
-- HLS resolution/rendition and alternate audio selection.
-- DASH audio/video representation selection metadata.
+- HLS resolution/rendition, alternate audio and subtitle/caption track selection.
+- DASH audio/video representation and text subtitle track selection metadata.
+- Direct subtitle/caption downloads: VTT, SRT, ASS/SSA, TTML, SBV, SCC and LRC.
+- Protected-stream diagnostics for HLS encryption, DASH ContentProtection and browser EME indicators. Protected media is reported and download controls are withheld.
 - Browser Download Manager controls for AVD-created downloads: pause, resume and cancel (subject to server/browser support).
 - Download progress, bytes received, total size when available, and estimated speed.
 - Optional HEAD size lookup after site-specific host permission.
@@ -20,12 +22,12 @@
 
 ## Important limits
 
-AVD does not promise to download every video or song on every site. A website may expose no direct source, use blob/MediaSource playback, require private authentication headers, or use unsupported streaming features. Direct audio files are detected from audio elements and ordinary links; segmented streams are supported only when their HLS/DASH manifest is compatible and unencrypted.
+AVD does not promise to download every video, song or caption on every site. A website may expose no direct source, use blob/MediaSource playback, require private authentication headers, or use unsupported streaming features. Direct audio files are detected from audio elements and ordinary links; segmented streams are supported only when their HLS/DASH manifest is compatible and unencrypted.
 
 AVD intentionally does not:
+- Decrypt DRM-protected content or bypass subscription, login or other access controls.
 - Extract YouTube videos or YouTube Music tracks from the YouTube player. Use YouTube's official Download option where available, or YouTube Studio to download your own uploads.
-- Bypass DRM, encryption, subscriptions, paywalls, login requirements or access controls.
-- Process HLS encryption keys or protected DASH ContentProtection.
+- Process HLS encryption keys or protected DASH ContentProtection. When these markers are found, AVD shows a protected-stream warning and disables muxing.
 - Extract protected media, cookies, browser storage or private request headers.
 - Scrape network traffic or send media URLs to an AVD cloud service.
 
@@ -46,7 +48,7 @@ Only download content you own or are authorized to save. Site terms and copyrigh
 1. Click Scan This Page.
 2. Find an HLS/M3U8 or DASH/MPD entry and press Analyze manifest.
 3. Approve the temporary site-specific host permission requested by the browser.
-4. Select an available quality/video representation and audio track.
+4. Select an available quality/video representation, audio track and available subtitle/caption track.
 5. Install FFmpeg and the optional native host on Windows.
 6. Press Mux selected stream and approve the optional Native Messaging permission.
 
@@ -96,4 +98,4 @@ See PRIVACY.md and MANUAL-TESTING.md.
 
 ---
 
-**AVD** · Version 2.0.0
+**AVD** · Version 2.1.0
