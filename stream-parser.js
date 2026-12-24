@@ -87,6 +87,7 @@
         if (attrs.TYPE === "AUDIO") {
           const audioUrl = attrs.URI ? resolveUrl(manifestUrl, attrs.URI) : null;
           audioTracks.push({
+            index: audioTracks.length,
             name: attrs.NAME || "Audio " + (audioTracks.length + 1),
             language: attrs.LANGUAGE || "und",
             groupId: attrs["GROUP-ID"] || "",
@@ -97,6 +98,7 @@
         } else if (attrs.TYPE === "SUBTITLES") {
           const subtitleUrl = attrs.URI ? resolveUrl(manifestUrl, attrs.URI) : null;
           subtitleTracks.push({
+            index: subtitleTracks.length,
             name: attrs.NAME || "Subtitle " + (subtitleTracks.length + 1),
             language: attrs.LANGUAGE || "und",
             groupId: attrs["GROUP-ID"] || "",
