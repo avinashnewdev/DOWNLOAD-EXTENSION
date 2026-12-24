@@ -205,9 +205,9 @@ function renderStreamOptions(entry, box) {
     ? allAudios.filter(track => track.url)
     : allAudios;
   const allSubtitles = parsed.subtitleTracks || [];
-  const subtitles = parsed.kind.startsWith("hls")
+  const subtitles = entry.mediaType === "audio" ? [] : (parsed.kind.startsWith("hls")
     ? allSubtitles.filter(track => track.url)
-    : allSubtitles;
+    : allSubtitles);
 
   const grid = document.createElement("div");
   grid.className = "stream-selects";
@@ -237,47 +237,68 @@ function renderStreamOptions(entry, box) {
   audioLabel.className = "field";
   audioLabel.append(textElement("span", "", "Audio track"));
   const audioSelect = document.createElement("select");
-  const automatic = document.createElement("option");
-  automatic.value = "-1";
-  automatic.textContent = "Default / in-band audio";
-  audioSelect.append(automatic);
-  audios.forEach((track, index) => {
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = (track.name || track.language || "Audio " + (index + 1)) +
-      (track.language ? " · " + track.language : "");
-    audioSelect.append(option);
-  });
-  const defaultAudio = audios.findIndex(track => track.isDefault);
-  if (defaultAudio >= 0) audioSelect.value = String(defaultAudio);
   audioLabel.append(audioSelect);
   grid.append(audioLabel);
 
   let subtitleSelect = null;
-  if (!allSubtitles.length) {
+  if (entry.mediaType === "audio") {
+    grid.append(textElement("p", "hint", "Subtitle muxing is not available for audio-only output."));
+  } else if (!allSubtitles.length) {
     grid.append(textElement("p", "hint", "Subtitles/captions: none declared in this manifest."));
   } else {
     const subtitleLabel = document.createElement("label");
     subtitleLabel.className = "field";
     subtitleLabel.append(textElement("span", "", "Subtitle / captions"));
     subtitleSelect = document.createElement("select");
-    const noSubtitle = document.createElement("option");
-    noSubtitle.value = "-1";
-    noSubtitle.textContent = "No subtitles";
-    subtitleSelect.append(noSubtitle);
-    subtitles.forEach((track, index) => {
-      const option = document.createElement("option");
-      option.value = String(index);
-      option.textContent = (track.name || track.language || "Subtitle " + (index + 1)) +
-        (track.language && track.language !== "und" ? " · " + track.language : "") +
-        (track.forced ? " · Forced" : "");
-      subtitleSelect.append(option);
-    });
-    const defaultSubtitle = subtitles.findIndex(track => track.isDefault);
-    if (defaultSubtitle >= 0) subtitleSelect.value = String(defaultSubtitle);
     subtitleLabel.append(subtitleSelect);
     grid.append(subtitleLabel);
   }
+
+  function activeVariant() {
+    return videoSelect ? variants[Number(videoSelect.value)] || null : null;
+  }
+
+  function fillTrackOptions(select, tracks, noTrackLabel, labelPrefix) {
+    const previous = select.value;
+    select.replaceChildren();
+    const none = document.createElement("option");
+    none.value = "-1";
+    none.textContent = noTrackLabel;
+    select.append(none);
+    tracks.forEach((track, index) => {
+      const option = document.createElement("option");
+      option.value = String(Number.isInteger(track.index) ? track.index : index);
+      option.textContent = (track.name || track.language || labelPrefix + " " + (index + 1)) +
+        (track.language && track.language !== "und" ? " · " + track.language : "") +
+        (track.forced ? " · Forced" : "");
+      select.append(option);
+    });
+    const hasPrevious = tracks.some((track, index) =>
+      String(Number.isInteger(track.index) ? track.index : index) === previous);
+    if (hasPrevious) {
+      select.value = previous;
+    } else {
+      const defaultTrack = tracks.find(track => track.isDefault);
+      if (defaultTrack) select.value = String(defaultTrack.index);
+    }
+  }
+
+  function syncTrackGroups() {
+    const variant = activeVariant();
+    const audioTracks = variant?.audioGroup
+      ? audios.filter(track => track.groupId === variant.audioGroup)
+      : audios;
+    const subtitleTracks = variant?.subtitleGroup
+      ? subtitles.filter(track => track.groupId === variant.subtitleGroup)
+      : subtitles;
+    fillTrackOptions(audioSelect, audioTracks, "Default / in-band audio", "Audio");
+    if (subtitleSelect) {
+      fillTrackOptions(subtitleSelect, subtitleTracks, "No subtitles", "Subtitle");
+    }
+  }
+
+  if (videoSelect) videoSelect.addEventListener("change", syncTrackGroups);
+  syncTrackGroups();
 
   const hint = textElement("p", "hint",
     parsed.message + " Only authorized, unencrypted streams can be muxed. Some codecs/providers may not be supported by FFmpeg.");
@@ -289,9 +310,13 @@ function renderStreamOptions(entry, box) {
     try {
       const chosenVideo = videoSelect ? variants[Number(videoSelect.value)] || null : null;
       const chosenAudioIndex = Number(audioSelect.value);
-      const chosenAudio = chosenAudioIndex >= 0 ? audios[chosenAudioIndex] : null;
+      const chosenAudio = chosenAudioIndex >= 0
+        ? audios.find(track => Number(track.index) === chosenAudioIndex) || null
+        : null;
       const chosenSubtitleIndex = subtitleSelect ? Number(subtitleSelect.value) : -1;
-      const chosenSubtitle = chosenSubtitleIndex >= 0 ? subtitles[chosenSubtitleIndex] : null;
+      const chosenSubtitle = chosenSubtitleIndex >= 0
+        ? subtitles.find(track => Number(track.index) === chosenSubtitleIndex) || null
+        : null;
       const subtitleUrl = parsed.kind.startsWith("hls") ? (chosenSubtitle?.url || "") : "";
       const subtitleTrack = parsed.kind === "dash" ? (chosenSubtitle?.index ?? -1) : -1;
       const streamUrls = [
