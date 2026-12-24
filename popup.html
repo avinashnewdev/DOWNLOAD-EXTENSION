@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>AVD Video Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/avd-mark.svg" alt="" class="brand-mark">
+        <div>
+          <p class="eyebrow">AVD TOOLKIT</p>
+          <h1>Video Downloader</h1>
+        </div>
+      </div>
+      <span class="version">V1.0</span>
+    </header>
+
+    <section class="intro">
+      <p>Find direct video files available on this page.</p>
+      <p class="privacy-note"><span class="status-dot"></span> Scan runs only when you press the button.</p>
+    </section>
+
+    <button id="scanButton" class="primary-button" type="button">
+      <span aria-hidden="true">⌕</span>
+      Scan This Page
+    </button>
+
+    <div id="status" class="status" role="status" aria-live="polite">
+      Open a webpage with a video, then scan it.
+    </div>
+
+    <section id="resultsSection" class="section" hidden>
+      <div class="section-heading">
+        <h2>Detected videos</h2>
+        <span id="resultCount" class="count">0</span>
+      </div>
+      <div id="videoList" class="video-list"></div>
+      <p id="unsupportedNote" class="hint" hidden></p>
+    </section>
+
+    <section class="section recent-section">
+      <div class="section-heading">
+        <h2>Recent downloads</h2>
+        <button id="openDownloads" class="text-button" type="button">View all</button>
+      </div>
+      <div id="recentList" class="recent-list">
+        <p class="empty-state">No recent downloads to show.</p>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>AVD · Built for direct media files</span>
+      <span>DRM and protected streams are not supported.</span>
+    </footer>
+  </main>
+
+  <script src="popup.js"></script>
+</body>
+</html>
