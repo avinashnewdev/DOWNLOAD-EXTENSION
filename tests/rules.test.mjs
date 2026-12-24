@@ -51,7 +51,7 @@ test("classifies extensionless audio by MIME and preserves video MIME", () => {
 });
 
 test("accepts direct subtitle and caption files", () => {
-  for (const extension of ["vtt", "srt", "ass", "ssa", "ttml", "sbv", "scc", "lrc"]) {
+  for (const extension of ["vtt", "srt", "ass", "ssa", "ttml", "sbv", "scc", "lrc", "smi", "sami", "itt", "cap", "stl", "mpl", "pjs"]) {
     const result = rules.classifyMedia("https://cdn.example.test/captions." + extension);
     assert.equal(result.kind, "file");
     assert.equal(result.mediaType, "subtitle");
