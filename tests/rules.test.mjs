@@ -41,6 +41,21 @@ test("classifies extensionless audio by MIME and preserves video MIME", () => {
   assert.equal(video.mediaType, "video");
 });
 
+test("accepts direct subtitle and caption files", () => {
+  for (const extension of ["vtt", "srt", "ass", "ssa", "ttml", "sbv", "scc", "lrc"]) {
+    const result = rules.classifyMedia("https://cdn.example.test/captions." + extension);
+    assert.equal(result.kind, "file");
+    assert.equal(result.mediaType, "subtitle");
+    assert.equal(result.extension, extension);
+  }
+});
+
+test("classifies extensionless subtitles by MIME type", () => {
+  const result = rules.classifyMedia("https://cdn.example.test/captions?id=1", "text/vtt");
+  assert.equal(result.extension, "vtt");
+  assert.equal(result.mediaType, "subtitle");
+});
+
 test("classifies HLS and DASH manifests", () => {
   assert.equal(rules.classifyMedia("https://cdn.example.test/master.m3u8").kind, "hls");
   assert.equal(rules.classifyMedia("https://cdn.example.test/manifest.mpd").kind, "dash");
