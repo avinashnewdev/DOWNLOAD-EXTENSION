@@ -8,6 +8,15 @@ const context = { URL };
 vm.runInNewContext(source, context);
 const rules = context.AVDMediaRules;
 
+test("accepts common direct video containers", () => {
+  for (const extension of ["mkv", "avi", "wmv", "flv", "mpeg", "mpg", "3gp", "3g2", "m2v", "ogm", "mxf", "f4v"]) {
+    const result = rules.classifyMedia("https://cdn.example.test/movie." + extension);
+    assert.equal(result.kind, "file");
+    assert.equal(result.mediaType, "video");
+    assert.equal(result.extension, extension);
+  }
+});
+
 test("accepts direct MP4 URL with signed query", () => {
   const result = rules.classifyMedia("https://cdn.example.test/movie.mp4?token=abc");
   assert.equal(result.kind, "file");
@@ -24,7 +33,7 @@ test("accepts direct WebM and extensionless video MIME", () => {
 });
 
 test("accepts common direct audio formats", () => {
-  for (const extension of ["mp3", "m4a", "aac", "wav", "flac", "opus", "ogg", "wma"]) {
+  for (const extension of ["mp3", "m4a", "aac", "wav", "flac", "opus", "ogg", "wma", "amr", "ape", "ac3", "eac3", "caf", "m4b", "dsf", "dff"]) {
     const result = rules.classifyMedia("https://cdn.example.test/track." + extension);
     assert.equal(result.kind, "file");
     assert.equal(result.mediaType, "audio");
