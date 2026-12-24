@@ -3,7 +3,7 @@
   "name": "AVD — Video Downloader",
   "short_name": "AVD",
   "version": "2.0.0",
-  "description": "Manage authorized direct video downloads and inspect non-DRM HLS/DASH streams.",
+  "description": "Manage authorized direct audio/video downloads and inspect non-DRM HLS/DASH streams.",
   "permissions": ["activeTab", "scripting", "downloads", "storage"],
   "optional_permissions": ["nativeMessaging"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
