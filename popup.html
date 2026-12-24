@@ -3,62 +3,66 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>AVD Video Downloader</title>
+  <meta name="color-scheme" content="dark light">
+  <title>AVD — Video Downloader</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <main class="app-shell">
+  <main class="app">
     <header class="topbar">
       <div class="brand">
-        <img src="assets/avd-mark.svg" alt="" class="brand-mark">
-        <div>
-          <p class="eyebrow">AVD TOOLKIT</p>
-          <h1>Video Downloader</h1>
-        </div>
+        <img src="icons/icon48.png" alt="" width="42" height="42">
+        <div><span class="eyebrow">AVD TOOLKIT</span><h1>Video Downloader</h1></div>
       </div>
-      <span class="version">V1.0</span>
+      <div class="top-actions">
+        <span class="version">2.0.0</span>
+        <button id="settingsToggle" class="icon-button" type="button" aria-label="Settings" title="Settings">⚙</button>
+      </div>
     </header>
 
     <section class="intro">
-      <p>Find direct video files available on this page.</p>
-      <p class="privacy-note"><span class="status-dot"></span> Scan runs only when you press the button.</p>
+      <p>Find direct videos and inspect supported non-DRM streams on this page.</p>
+      <p class="privacy"><span class="dot"></span> Scanning starts only when you press the button.</p>
     </section>
 
-    <button id="scanButton" class="primary-button" type="button">
-      <span aria-hidden="true">⌕</span>
-      Scan This Page
-    </button>
+    <button id="scanButton" class="primary" type="button">Scan This Page</button>
+    <div id="status" class="status" role="status" aria-live="polite">Ready to scan the active webpage.</div>
 
-    <div id="status" class="status" role="status" aria-live="polite">
-      Open a webpage with a video, then scan it.
-    </div>
-
-    <section id="resultsSection" class="section" hidden>
-      <div class="section-heading">
-        <h2>Detected videos</h2>
-        <span id="resultCount" class="count">0</span>
+    <section id="settingsPanel" class="panel" hidden>
+      <div class="section-heading"><h2>Settings</h2><span class="muted small">Saved on this browser</span></div>
+      <label class="setting-row"><span>Show Save As dialog</span><input id="saveAs" type="checkbox" checked></label>
+      <label class="field"><span>Download subfolder</span><input id="subfolder" type="text" maxlength="120" placeholder="AVD"></label>
+      <label class="field"><span>Appearance</span>
+        <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select>
+      </label>
+      <div class="settings-actions">
+        <button id="saveSettings" class="secondary" type="button">Save settings</button>
+        <button id="resetSettings" class="text-button" type="button">Reset</button>
       </div>
-      <div id="videoList" class="video-list"></div>
-      <p id="unsupportedNote" class="hint" hidden></p>
+      <p class="hint">The subfolder is relative to your browser's Downloads folder. No external account or API key is used.</p>
     </section>
 
-    <section class="section recent-section">
-      <div class="section-heading">
-        <h2>Recent downloads</h2>
-        <button id="openDownloads" class="text-button" type="button">View all</button>
-      </div>
-      <div id="recentList" class="recent-list">
-        <p class="empty-state">No recent downloads to show.</p>
-      </div>
+    <section id="filesSection" class="section" hidden>
+      <div class="section-heading"><h2>Direct video files</h2><span id="fileCount" class="count">0</span></div>
+      <div id="fileList" class="card-list"></div>
+      <button id="downloadAll" class="secondary wide" type="button">Start all direct downloads</button>
     </section>
 
-    <footer class="footer">
-      <span>AVD · Built for direct media files</span>
-      <span>DRM and protected streams are not supported.</span>
+    <section id="streamsSection" class="section" hidden>
+      <div class="section-heading"><h2>Streaming manifests</h2><span id="streamCount" class="count">0</span></div>
+      <div id="streamList" class="card-list"></div>
+    </section>
+
+    <section id="managerSection" class="section">
+      <div class="section-heading"><h2>Download manager</h2><button id="refreshDownloads" class="text-button" type="button">Refresh</button></div>
+      <div id="downloadList" class="card-list"><p class="empty">No AVD downloads yet.</p></div>
+    </section>
+
+    <footer>
+      <span>AVD · Version 2.0.0</span>
+      <span>Only download media you own or are authorized to save. DRM and access-control bypass are not supported.</span>
     </footer>
   </main>
-
   <script src="popup.js"></script>
 </body>
 </html>

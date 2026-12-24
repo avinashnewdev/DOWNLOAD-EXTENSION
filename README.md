@@ -1,103 +1,97 @@
 # AVD — Video Downloader
 
-**AVD** is a Manifest V3 browser extension for finding and downloading supported direct video files that a webpage exposes through its HTML `<video>` player.
+**AVD 2.0** is a Manifest V3 extension for Chrome and Microsoft Edge. It detects direct media exposed through HTML video elements, manages browser downloads, and can inspect supported non-DRM HLS/DASH manifests.
 
-The initial release is designed for Google Chrome and Microsoft Edge. It uses an on-demand scan: page access is requested only for the active tab after the user opens the extension and presses **Scan This Page**.
+## What is included
 
-## Features
+- Direct MP4, M4V, MOV, WebM, OGV and OGG detection.
+- HLS/M3U8 and DASH/MPD manifest inspection for quality and track metadata.
+- HLS resolution/rendition and alternate audio selection.
+- DASH audio/video representation selection metadata.
+- Browser Download Manager controls for AVD-created downloads: pause, resume and cancel (subject to server/browser support).
+- Download progress, bytes received, total size when available, and estimated speed.
+- Optional HEAD size lookup after site-specific host permission.
+- Download queue action to start all detected direct files.
+- Save As preference, relative download subfolder and dark/light appearance.
+- PNG extension icons in 16, 32, 48 and 128 pixels.
+- Optional Windows FFmpeg Native Messaging helper for user-authorized unencrypted HLS/DASH muxing.
+- Validation, unit tests and Windows ZIP packaging through GitHub Actions.
 
-- Detects direct MP4, M4V, MOV, WebM, OGV and OGG video sources.
-- Finds sources exposed through HTML `<video>` and `<source>` elements.
-- Supports signed direct-file URLs when the path or source MIME type identifies a supported video.
-- Shows detected filename and format before download.
-- Uses the browser's native Downloads API and Save As dialog.
-- Shows recent downloads started by AVD only.
-- Keeps page access limited to the current tab with the `activeTab` permission.
-- No external server, account, analytics, or URL collection.
+## Important limits
 
-## Important limitations
+AVD does not promise to download every video on every site. A website may expose no direct source, use blob/MediaSource playback, require private authentication headers, or use unsupported streaming features.
 
-AVD does **not** promise to download every video on every website. It only handles direct, supported video files exposed to the page.
+AVD intentionally does not:
+- Bypass DRM, encryption, subscriptions, paywalls, login requirements or access controls.
+- Process HLS encryption keys or protected DASH ContentProtection.
+- Extract protected media, cookies, browser storage or private request headers.
+- Scrape network traffic or send media URLs to an AVD cloud service.
 
-The following are intentionally unsupported:
+Only download content you own or are authorized to save. Site terms and copyright law still apply. Some HLS/DASH manifests may parse but fail in FFmpeg because of unsupported codecs, manifest features, CDN behavior or provider restrictions.
 
-- DRM-protected or encrypted video.
-- Blob URLs and MediaSource playback buffers.
-- HLS playlists (M3U8), DASH manifests (MPD), and individual stream segments.
-- Login, subscription, paywall, or other access-control bypass.
-- Websites that do not expose a direct downloadable file to the page.
+## Install the browser extension
 
-AVD does not bypass website restrictions. Download only content you own or are authorized to save, and follow the website's terms and applicable copyright law.
+1. Download the repository ZIP or clone it.
+2. Extract it to a folder.
+3. Open chrome://extensions (Chrome) or edge://extensions (Edge).
+4. Enable Developer mode.
+5. Select Load unpacked and choose the extracted folder containing manifest.json.
+6. Open a webpage with an authorized direct video and click the AVD toolbar icon.
+7. Press Scan This Page. Direct video files can be downloaded immediately.
 
-## Install in Chrome
+## Stream inspection and FFmpeg helper
 
-1. Download or clone this repository.
-2. Open `chrome://extensions`.
-3. Enable **Developer mode**.
-4. Select **Load unpacked**.
-5. Choose the repository folder containing `manifest.json`.
-6. Open a webpage with an eligible direct video.
-7. Select the AVD toolbar icon and press **Scan This Page**.
-8. Select **Download** beside a detected file and choose its save location.
+1. Click Scan This Page.
+2. Find an HLS/M3U8 or DASH/MPD entry and press Analyze manifest.
+3. Approve the temporary site-specific host permission requested by the browser.
+4. Select an available quality/video representation and audio track.
+5. Install FFmpeg and the optional native host on Windows.
+6. Press Mux selected stream and approve the optional Native Messaging permission.
 
-## Install in Microsoft Edge
+See native-host/README.md for helper installation. The installer needs the AVD extension ID from Chrome and/or Edge. The helper is optional; direct downloads do not need FFmpeg.
 
-1. Open `edge://extensions`.
-2. Enable **Developer mode**.
-3. Select **Load unpacked**.
-4. Choose the repository folder containing `manifest.json`.
-5. Open a supported webpage and use AVD from the toolbar.
+## Settings and Download Manager
 
-## How it works
-
-1. The user opens the AVD popup. The browser grants temporary access to the active tab through `activeTab`.
-2. After the user presses **Scan This Page**, AVD injects its local detection scripts into that tab.
-3. The detector inspects HTML video and source elements and accepts only HTTP(S) URLs that match the direct-video extension/MIME allowlist.
-4. The popup displays the detected file.
-5. When the user presses **Download**, the extension service worker re-validates the URL and invokes `chrome.downloads.download()`.
-6. AVD stores only the download IDs it initiated so its Recent Downloads list does not enumerate unrelated browser downloads.
-
-The extension does not scrape network traffic, inspect cookies, read page storage, or send media URLs to a remote service.
+- Show Save As dialog: asks where to save each direct file.
+- Download subfolder: a relative folder below the browser Downloads folder, e.g. AVD.
+- Appearance: Dark or Light.
+- Download Manager: displays AVD-created downloads and offers browser-supported pause/resume/cancel actions. Speed is an estimate based on recent byte counters; the browser may report unknown total size.
 
 ## Permissions
 
-| Permission | Why it is needed |
-| --- | --- |
-| `activeTab` | Temporary access to the tab where the user invokes AVD. |
-| `scripting` | Inject the local detector only after the user presses Scan. |
-| `downloads` | Start downloads and display AVD download status. |
-| `storage` | Store only the IDs of downloads initiated by AVD. |
+| Permission | Purpose |
+|---|---|
+| activeTab | Temporary access to the page when the user invokes Scan. |
+| scripting | Inject local detector code on demand. |
+| downloads | Start and manage AVD-created downloads. |
+| storage | Store AVD settings and AVD-created download IDs. |
+| Optional host access | Analyze a manifest or issue a HEAD size check after per-site approval. |
+| Optional nativeMessaging | Connect to the local FFmpeg helper after user approval. |
 
-No broad host permission is requested.
+AVD does not request permanent host access or automatically run on every website.
 
-## Development and tests
+## Development
 
-Requires Node.js 20 or newer.
+Requires Node.js 20+ and Python 3.10+.
 
-```bash
+\`\`\`bash
 npm run check
 npm test
-```
+npm run test:native
+\`\`\`
 
-The GitHub Actions workflow runs the same checks for pushes and pull requests.
+GitHub Actions runs validation and tests, builds the Windows Native Host executable and creates:
+- AVD-Chrome-Edge-Extension.zip
+- AVD-Native-Host-Setup.zip
 
-## Project files
+Download these from the workflow run's Artifacts section. They are CI artifacts, not a signed installer or published store release.
 
-```text
-.
-├── .github/workflows/validate.yml
-├── assets/avd-mark.svg
-├── background.js
-├── content.js
-├── manifest.json
-├── media-rules.js
-├── popup.css
-├── popup.html
-├── popup.js
-├── scripts/validate.mjs
-└── tests/rules.test.mjs
-```
+## Store publication
+
+Packaging is automated; publication is not. Chrome Web Store and Microsoft Edge Add-ons submission still require the owner to sign in, complete developer verification, supply listing screenshots and support/privacy URLs, answer policy declarations, and submit for review. Store approval cannot be guaranteed by CI.
+
+See PRIVACY.md and MANUAL-TESTING.md.
 
 ---
 
-**AVD** · Version 1.0.0
+**AVD** · Version 2.0.0

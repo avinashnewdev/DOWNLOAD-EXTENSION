@@ -4,12 +4,10 @@
   const ALLOWED_EXTENSIONS = new Set([
     "mp4", "m4v", "mov", "webm", "ogv", "ogg"
   ]);
-
+  const MANIFEST_EXTENSIONS = new Set(["m3u8", "mpd"]);
   const BLOCKED_EXTENSIONS = new Set([
-    "m3u8", "mpd", "m4s", "ts", "m2ts", "m3u",
-    "key", "ism", "isml", "f4m"
+    "m4s", "ts", "m2ts", "m3u", "key", "ism", "isml", "f4m"
   ]);
-
   const MIME_EXTENSIONS = Object.freeze({
     "video/mp4": "mp4",
     "video/x-m4v": "m4v",
@@ -19,100 +17,73 @@
     "application/ogg": "ogv"
   });
 
-  function sanitizeFilename(input, extension) {
-    let name = String(input || "").trim();
-    name = name.split(/[\\/]/).pop() || "";
-    name = name
-      .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
-      .replace(/[. ]+$/g, "")
-      .trim();
-
-    if (!name || name === "." || name === "..") {
-      name = "video";
-    }
-
-    if (!/\.[a-z0-9]{2,5}$/i.test(name)) {
-      name += "." + extension;
-    }
-
-    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) {
-      name = "_" + name;
-    }
-
-    return name.slice(0, 180);
-  }
-
-  function getDirectMediaInfo(rawUrl, mimeType = "") {
+  function safeHttpUrl(rawUrl) {
     try {
-      const parsed = new URL(String(rawUrl || ""));
-
-      if (
-        !["http:", "https:"].includes(parsed.protocol) ||
-        parsed.username ||
-        parsed.password
-      ) {
-        return null;
-      }
-
-      parsed.hash = "";
-
-      let lastSegment = parsed.pathname.split("/").pop() || "";
-      try {
-        lastSegment = decodeURIComponent(lastSegment);
-      } catch {
-        // Keep the encoded segment when it contains malformed escapes.
-      }
-
-      const extensionMatch = /\.([a-z0-9]{2,5})$/i.exec(lastSegment);
-      const suppliedExtension = extensionMatch
-        ? extensionMatch[1].toLowerCase()
-        : "";
-
-      if (BLOCKED_EXTENSIONS.has(suppliedExtension)) {
-        return null;
-      }
-
-      let extension = ALLOWED_EXTENSIONS.has(suppliedExtension)
-        ? suppliedExtension
-        : "";
-
-      if (!extension) {
-        // An unknown extension is not treated as a video, even when a
-        // page labels it as one. MIME fallback is only for extensionless URLs.
-        if (suppliedExtension) {
-          return null;
-        }
-
-        const normalizedMime = String(mimeType)
-          .split(";")[0]
-          .trim()
-          .toLowerCase();
-
-        extension = MIME_EXTENSIONS[normalizedMime] || "";
-      }
-
-      if (!extension) {
-        return null;
-      }
-
-      const filename = sanitizeFilename(
-        lastSegment || "video",
-        extension
-      );
-
-      return Object.freeze({
-        url: parsed.href,
-        filename,
-        extension,
-        mimeType: String(mimeType || "").split(";")[0].trim().toLowerCase()
-      });
+      const url = new URL(String(rawUrl || ""));
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) return null;
+      url.hash = "";
+      return url;
     } catch {
       return null;
     }
   }
 
+  function extensionOf(url) {
+    let last = url.pathname.split("/").pop() || "";
+    try { last = decodeURIComponent(last); } catch {}
+    const match = /\.([a-z0-9]{2,5})$/i.exec(last);
+    return match ? match[1].toLowerCase() : "";
+  }
+
+  function sanitizeFilename(input, extension = "mp4") {
+    let name = String(input || "").trim().split(/[\\/]/).pop() || "";
+    name = name.replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
+      .replace(/[. ]+$/g, "").trim();
+    if (!name || name === "." || name === "..") name = "video";
+    if (!/\.[a-z0-9]{2,5}$/i.test(name)) name += "." + extension;
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(name)) name = "_" + name;
+    return name.slice(0, 180);
+  }
+
+  function classifyMedia(rawUrl, mimeType = "") {
+    const url = safeHttpUrl(rawUrl);
+    if (!url) return null;
+    const extension = extensionOf(url);
+
+    if (MANIFEST_EXTENSIONS.has(extension)) {
+      return Object.freeze({
+        kind: extension === "m3u8" ? "hls" : "dash",
+        url: url.href,
+        filename: sanitizeFilename(url.pathname.split("/").pop() || "stream", "mp4"),
+        extension
+      });
+    }
+    if (BLOCKED_EXTENSIONS.has(extension)) return null;
+
+    let fileExtension = ALLOWED_EXTENSIONS.has(extension) ? extension : "";
+    if (!fileExtension) {
+      if (extension) return null;
+      const mime = String(mimeType).split(";")[0].trim().toLowerCase();
+      fileExtension = MIME_EXTENSIONS[mime] || "";
+    }
+    if (!fileExtension) return null;
+
+    const rawName = url.pathname.split("/").pop() || "video";
+    let decodedName = rawName;
+    try { decodedName = decodeURIComponent(rawName); } catch {}
+    return Object.freeze({
+      kind: "file",
+      url: url.href,
+      filename: sanitizeFilename(decodedName, fileExtension),
+      extension: fileExtension,
+      mimeType: String(mimeType || "").split(";")[0].trim().toLowerCase()
+    });
+  }
+
   globalThis.AVDMediaRules = Object.freeze({
-    getDirectMediaInfo,
-    sanitizeFilename
+    safeHttpUrl,
+    sanitizeFilename,
+    classifyMedia,
+    getDirectMediaInfo: classifyMedia
   });
 })();

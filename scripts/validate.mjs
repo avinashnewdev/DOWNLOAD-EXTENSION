@@ -1,52 +1,39 @@
-import { readFile, access } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const root = process.cwd();
-const manifest = JSON.parse(
-  await readFile(path.join(root, "manifest.json"), "utf8")
-);
-
-const requiredFiles = [
-  "background.js",
-  "content.js",
-  "media-rules.js",
-  "popup.html",
-  "popup.css",
-  "popup.js",
-  "assets/avd-mark.svg"
+const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8"));
+const required = [
+  "background.js", "content.js", "media-rules.js", "stream-parser.js",
+  "popup.html", "popup.css", "popup.js",
+  "icons/icon16.png", "icons/icon32.png", "icons/icon48.png", "icons/icon128.png",
+  "native-host/host.py", "native-host/Install-NativeHost.ps1",
+  "native-host/Uninstall-NativeHost.ps1"
 ];
 
-if (manifest.manifest_version !== 3) {
-  throw new Error("AVD must use Manifest V3.");
+if (manifest.manifest_version !== 3 || manifest.version !== "2.0.0") {
+  throw new Error("AVD must use Manifest V3 version 2.0.0.");
 }
-
 for (const permission of ["activeTab", "scripting", "downloads", "storage"]) {
-  if (!manifest.permissions?.includes(permission)) {
-    throw new Error(`Missing required permission: ${permission}`);
-  }
+  if (!manifest.permissions?.includes(permission)) throw new Error("Missing permission: " + permission);
 }
-
+if (!manifest.optional_permissions?.includes("nativeMessaging")) {
+  throw new Error("Native Messaging must be optional.");
+}
+if (!Array.isArray(manifest.optional_host_permissions) ||
+    !manifest.optional_host_permissions.includes("https://*/*") ||
+    !manifest.optional_host_permissions.includes("http://*/*")) {
+  throw new Error("Per-site host access must be requested as optional permission.");
+}
 if (manifest.host_permissions || manifest.content_scripts) {
-  throw new Error(
-    "AVD must keep page access on-demand through activeTab."
-  );
+  throw new Error("AVD must not request permanent host permissions or auto-run content scripts.");
 }
-
-if (manifest.background?.service_worker !== "background.js") {
-  throw new Error("The background service worker is not configured.");
-}
-
-if (manifest.action?.default_popup !== "popup.html") {
-  throw new Error("The popup is not configured.");
-}
-
-for (const relativePath of requiredFiles) {
-  await access(path.join(root, relativePath));
-}
+for (const file of required) await access(path.join(root, file));
 
 const popup = await readFile(path.join(root, "popup.html"), "utf8");
 if (/\s(src|href)=["']https?:\/\//i.test(popup)) {
   throw new Error("Popup must not load remote scripts, styles or assets.");
 }
-
-console.log("AVD extension structure and Manifest V3 checks passed.");
+const host = await readFile(path.join(root, "native-host/host.py"), "utf8");
+if (!host.includes("shell=False")) throw new Error("Native host must not spawn a command shell.");
+console.log("AVD 2.0 manifest, assets, privacy and native-host structure checks passed.");
