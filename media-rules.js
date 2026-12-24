@@ -6,7 +6,12 @@
     "mp3", "m4a", "aac", "wav", "flac", "opus", "oga", "ogg",
     "wma", "aif", "aiff", "mid", "midi"
   ]);
-  const ALLOWED_EXTENSIONS = new Set([...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS]);
+  const SUBTITLE_EXTENSIONS = new Set([
+    "vtt", "srt", "ass", "ssa", "ttml", "dfxp", "sbv", "sub", "scc", "lrc"
+  ]);
+  const ALLOWED_EXTENSIONS = new Set([
+    ...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS, ...SUBTITLE_EXTENSIONS
+  ]);
   const MANIFEST_EXTENSIONS = new Set(["m3u8", "mpd"]);
   const BLOCKED_EXTENSIONS = new Set([
     "m4s", "ts", "m2ts", "m3u", "key", "ism", "isml", "f4m"
@@ -33,7 +38,11 @@
     "audio/webm": { extension: "webm", mediaType: "audio" },
     "audio/x-ms-wma": { extension: "wma", mediaType: "audio" },
     "audio/aiff": { extension: "aiff", mediaType: "audio" },
-    "audio/midi": { extension: "midi", mediaType: "audio" }
+    "audio/midi": { extension: "midi", mediaType: "audio" },
+    "text/vtt": { extension: "vtt", mediaType: "subtitle" },
+    "application/x-subrip": { extension: "srt", mediaType: "subtitle" },
+    "text/srt": { extension: "srt", mediaType: "subtitle" },
+    "application/ttml+xml": { extension: "ttml", mediaType: "subtitle" }
   });
 
   function safeHttpUrl(rawUrl) {
@@ -90,7 +99,9 @@
     let mediaType;
     if (mime.startsWith("audio/")) mediaType = "audio";
     else if (mime.startsWith("video/")) mediaType = "video";
+    else if (mimeInfo?.mediaType) mediaType = mimeInfo.mediaType;
     else if (mediaHint === "audio" || mediaHint === "video") mediaType = mediaHint;
+    else if (SUBTITLE_EXTENSIONS.has(fileExtension)) mediaType = "subtitle";
     else mediaType = AUDIO_EXTENSIONS.has(fileExtension) ? "audio" : "video";
 
     const rawName = url.pathname.split("/").pop() || "media";
