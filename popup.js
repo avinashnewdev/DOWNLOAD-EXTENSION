@@ -63,7 +63,7 @@ function renderFiles() {
     const size = textElement("p", "hint", file.sizeText || "Size not checked");
     const meta = document.createElement("div");
     meta.className = "file-meta";
-    meta.append(textElement("span", "format", file.extension.toUpperCase()));
+    meta.append(textElement("span", "format", (file.mediaType || "media").toUpperCase() + " · " + file.extension.toUpperCase()));
     const actions = document.createElement("div");
     actions.className = "download-actions";
     const sizeButton = textElement("button", "small-button", "Check size");
@@ -154,8 +154,8 @@ function streamLabel(stream, variant, index) {
 function renderStreamCard(entry) {
   const card = document.createElement("article");
   card.className = "card";
-  card.append(textElement("p", "file-title", entry.title || "Streaming video"));
-  card.append(textElement("p", "file-url", entry.filename + " · " + entry.kind.toUpperCase()));
+  card.append(textElement("p", "file-title", entry.title || (entry.mediaType === "audio" ? "Streaming audio" : "Streaming video")));
+  card.append(textElement("p", "file-url", entry.filename + " · " + (entry.mediaType || "media").toUpperCase() + " · " + entry.kind.toUpperCase()));
   const analyze = textElement("button", "secondary", entry.parsed ? "Re-analyze" : "Analyze manifest");
   analyze.type = "button";
   const resultBox = document.createElement("div");
@@ -197,7 +197,7 @@ function renderStreamOptions(entry, box) {
   grid.className = "stream-selects";
   const videoLabel = document.createElement("label");
   videoLabel.className = "field";
-  videoLabel.append(textElement("span", "", "Quality / video track"));
+  videoLabel.append(textElement("span", "", variants.length ? "Quality / video track" : (entry.mediaType === "audio" ? "Audio stream" : "Main media stream")));
   const videoSelect = document.createElement("select");
   if (variants.length) {
     variants.forEach((variant, index) => {
@@ -212,7 +212,7 @@ function renderStreamOptions(entry, box) {
   } else {
     const option = document.createElement("option");
     option.value = "0";
-    option.textContent = "Main media playlist";
+    option.textContent = entry.mediaType === "audio" ? "Main audio playlist" : "Main media playlist";
     videoSelect.append(option);
   }
   videoLabel.append(videoSelect);
@@ -262,7 +262,7 @@ function renderStreamOptions(entry, box) {
         audioUrl: chosenAudio?.url || "",
         videoTrack: chosenVideo?.index || 0,
         audioTrack: chosenAudio?.index || 0,
-        filename: entry.filename.replace(/\.(m3u8|mpd)$/i, ".mp4")
+        filename: entry.filename.replace(/\.(m3u8|mpd|mp4)$/i, entry.mediaType === "audio" || (!variants.length && allAudios.length) ? ".m4a" : ".mp4")
       });
       if (!result?.ok) throw new Error(result?.error || "Native FFmpeg helper failed.");
       status("Saved stream: " + result.filename);
@@ -302,9 +302,10 @@ async function scanPage() {
     streamEntries = (result.streams || []).map(stream => ({ ...stream }));
     renderFiles();
     renderStreams();
-    status("Found " + directFiles.length + " direct file(s) and " +
+    status("Found " + directFiles.length + " direct media file(s) and " +
       streamEntries.length + " stream manifest(s). " +
-      (result.unsupportedCount ? result.unsupportedCount + " player(s) were unsupported." : ""));
+      (result.unsupportedCount ? result.unsupportedCount + " media player(s) were unsupported." : "") +
+      (result.isYouTubePage ? " YouTube: use its official Download option where available, or YouTube Studio for your own uploads; AVD does not extract protected streams." : ""));
   } catch (error) {
     status(error.message || "Could not scan this page.", true);
   } finally {
@@ -361,7 +362,7 @@ async function refreshDownloads() {
       card.className = "download-card";
       const top = document.createElement("div");
       top.className = "download-top";
-      const fileName = String(download.filename || "Video download").split(/[\\/]/).pop();
+      const fileName = String(download.filename || "Media download").split(/[\\/]/).pop();
       top.append(textElement("span", "download-name", fileName));
       top.append(textElement("span", "download-state " + download.state, download.state));
       const total = Number(download.totalBytes);

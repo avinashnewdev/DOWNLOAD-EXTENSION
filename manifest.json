@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "AVD — Video Downloader",
+  "name": "AVD — Video & Audio Downloader",
   "short_name": "AVD",
   "version": "2.0.0",
-  "description": "Manage authorized direct video downloads and inspect non-DRM HLS/DASH streams.",
+  "description": "Manage authorized direct audio/video downloads and inspect non-DRM HLS/DASH streams.",
   "permissions": ["activeTab", "scripting", "downloads", "storage"],
   "optional_permissions": ["nativeMessaging"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
@@ -15,7 +15,7 @@
   },
   "background": { "service_worker": "background.js" },
   "action": {
-    "default_title": "AVD Video Downloader",
+    "default_title": "AVD Media Downloader",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

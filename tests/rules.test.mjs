@@ -23,6 +23,24 @@ test("accepts direct WebM and extensionless video MIME", () => {
   assert.equal(extensionless.filename, "download.mp4");
 });
 
+test("accepts common direct audio formats", () => {
+  for (const extension of ["mp3", "m4a", "aac", "wav", "flac", "opus", "ogg", "wma"]) {
+    const result = rules.classifyMedia("https://cdn.example.test/track." + extension);
+    assert.equal(result.kind, "file");
+    assert.equal(result.mediaType, "audio");
+    assert.equal(result.extension, extension);
+  }
+});
+
+test("classifies extensionless audio by MIME and preserves video MIME", () => {
+  const audio = rules.classifyMedia("https://cdn.example.test/play?id=1", "audio/mpeg");
+  assert.equal(audio.extension, "mp3");
+  assert.equal(audio.mediaType, "audio");
+  const video = rules.classifyMedia("https://cdn.example.test/play?id=2", "video/mp4");
+  assert.equal(video.extension, "mp4");
+  assert.equal(video.mediaType, "video");
+});
+
 test("classifies HLS and DASH manifests", () => {
   assert.equal(rules.classifyMedia("https://cdn.example.test/master.m3u8").kind, "hls");
   assert.equal(rules.classifyMedia("https://cdn.example.test/manifest.mpd").kind, "dash");

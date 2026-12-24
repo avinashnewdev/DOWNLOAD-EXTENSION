@@ -1,10 +1,11 @@
-# AVD — Video Downloader
+# AVD — Video & Audio Downloader
 
-**AVD 2.0** is a Manifest V3 extension for Chrome and Microsoft Edge. It detects direct media exposed through HTML video elements, manages browser downloads, and can inspect supported non-DRM HLS/DASH manifests.
+**AVD 2.0** is a Manifest V3 extension for Chrome and Microsoft Edge. It detects direct audio/video media exposed through HTML media elements or ordinary download links, manages browser downloads, and can inspect supported non-DRM HLS/DASH manifests.
 
 ## What is included
 
-- Direct MP4, M4V, MOV, WebM, OGV and OGG detection.
+- Direct video: MP4, M4V, MOV, WebM and OGV.
+- Direct audio: MP3, M4A, AAC, WAV, FLAC, OPUS, OGA/OGG, WMA, AIFF and MIDI.
 - HLS/M3U8 and DASH/MPD manifest inspection for quality and track metadata.
 - HLS resolution/rendition and alternate audio selection.
 - DASH audio/video representation selection metadata.
@@ -19,9 +20,10 @@
 
 ## Important limits
 
-AVD does not promise to download every video on every site. A website may expose no direct source, use blob/MediaSource playback, require private authentication headers, or use unsupported streaming features.
+AVD does not promise to download every video or song on every site. A website may expose no direct source, use blob/MediaSource playback, require private authentication headers, or use unsupported streaming features. Direct audio files are detected from audio elements and ordinary links; segmented streams are supported only when their HLS/DASH manifest is compatible and unencrypted.
 
 AVD intentionally does not:
+- Extract YouTube videos or YouTube Music tracks from the YouTube player. Use YouTube's official Download option where available, or YouTube Studio to download your own uploads.
 - Bypass DRM, encryption, subscriptions, paywalls, login requirements or access controls.
 - Process HLS encryption keys or protected DASH ContentProtection.
 - Extract protected media, cookies, browser storage or private request headers.
@@ -36,8 +38,8 @@ Only download content you own or are authorized to save. Site terms and copyrigh
 3. Open chrome://extensions (Chrome) or edge://extensions (Edge).
 4. Enable Developer mode.
 5. Select Load unpacked and choose the extracted folder containing manifest.json.
-6. Open a webpage with an authorized direct video and click the AVD toolbar icon.
-7. Press Scan This Page. Direct video files can be downloaded immediately.
+6. Open a webpage with an authorized direct audio or video file and click the AVD toolbar icon.
+7. Press Scan This Page. Direct audio/video files can be downloaded immediately.
 
 ## Stream inspection and FFmpeg helper
 

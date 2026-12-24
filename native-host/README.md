@@ -1,6 +1,6 @@
 # AVD Optional FFmpeg Native Host
 
-This optional Windows helper is used only for user-authorized, non-DRM HLS/DASH streams. It is not required for direct MP4/WebM downloads.
+This optional Windows helper is used only for user-authorized, non-DRM HLS/DASH audio/video streams. It is not required for direct audio or video file downloads.
 
 ## Requirements
 
