@@ -34,9 +34,13 @@ test("parses alternate HLS audio renditions", () => {
   assert.equal(result.audioTracks[0].url, "https://cdn.example.test/audio/en.m3u8");
 });
 
-test("rejects encrypted HLS playlists", () => {
+test("reports encrypted HLS playlists as protected without exposing a download option", () => {
   const playlist = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXTINF:5,\nseg.ts";
-  assert.throws(() => parser.parseHls(playlist, "https://cdn.example.test/live.m3u8"), /Encrypted HLS/);
+  const result = parser.parseHls(playlist, "https://cdn.example.test/live.m3u8");
+  assert.equal(result.protected, true);
+  assert.equal(result.encrypted, true);
+  assert.match(result.protectionScheme, /AES-128/);
+  assert.equal(result.variants.length, 0);
 });
 
 test("allows unencrypted HLS method NONE", () => {
@@ -45,6 +49,7 @@ test("allows unencrypted HLS method NONE", () => {
     "https://cdn.example.test/live.m3u8"
   );
   assert.equal(result.kind, "hls-media");
+  assert.equal(result.protected, false);
 });
 
 test("parses DASH video/audio representations", () => {
@@ -64,12 +69,50 @@ test("parses DASH video/audio representations", () => {
   assert.equal(result.audioTracks[0].id, "a1");
 });
 
-test("rejects protected DASH manifests", () => {
+test("reports protected DASH manifests without offering a download", () => {
   const mpd = '<MPD><Period><ContentProtection schemeIdUri="urn:mpeg:dash:mp4protection"/></Period></MPD>';
-  assert.throws(() => parser.parseDash(mpd), /Protected DASH/);
+  const result = parser.parseDash(mpd);
+  assert.equal(result.protected, true);
+  assert.equal(result.encrypted, true);
+  assert.equal(result.protectionScheme, "DASH ContentProtection");
 });
 
-test("rejects malformed manifests and unsafe relative URLs", () => {
+
+test("parses HLS subtitle renditions and language metadata", () => {
+  const playlist = [
+    "#EXTM3U",
+    "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"subs\",NAME=\"English\",LANGUAGE=\"en\",DEFAULT=YES,FORCED=NO,URI=\"captions/en.m3u8\"",
+    "#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1280x720,SUBTITLES=\"subs\"",
+    "video/720.m3u8"
+  ].join("\n");
+  const result = parser.parseHls(playlist, "https://cdn.example.test/master.m3u8");
+  assert.equal(result.subtitleTracks.length, 1);
+  assert.equal(result.subtitleTracks[0].name, "English");
+  assert.equal(result.subtitleTracks[0].language, "en");
+  assert.equal(result.subtitleTracks[0].isDefault, true);
+  assert.equal(result.subtitleTracks[0].url, "https://cdn.example.test/captions/en.m3u8");
+  assert.equal(result.variants[0].subtitleGroup, "subs");
+});
+
+test("parses DASH text subtitle representations", () => {
+  const mpd = [
+    "<MPD><Period>",
+    '<AdaptationSet contentType="text" mimeType="application/mp4" lang="en" codecs="wvtt">',
+    '<Representation id="sub-en" bandwidth="5000"/>',
+    "</AdaptationSet></Period></MPD>"
+  ].join("");
+  const result = parser.parseDash(mpd);
+  assert.equal(result.subtitleTracks.length, 1);
+  assert.equal(result.subtitleTracks[0].id, "sub-en");
+  assert.equal(result.subtitleTracks[0].language, "en");
+  assert.equal(result.subtitleTracks[0].index, 0);
+});
+
+test("detects HLS session-key protection", () => {
+  const result = parser.getHlsProtection("#EXTM3U\\n#EXT-X-SESSION-KEY:METHOD=SAMPLE-AES");
+  assert.equal(result.protected, true);
+});
+\ntest("rejects malformed manifests and unsafe relative URLs", () => {
   assert.throws(() => parser.parseHls("not a playlist", "https://cdn.example.test/a.m3u8"));
   assert.equal(parser.resolveUrl("https://cdn.example.test/a.m3u8", "javascript:alert(1)"), null);
 });
