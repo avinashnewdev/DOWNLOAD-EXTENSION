@@ -20,7 +20,7 @@ if (manifest.manifest_version !== 3) {
   throw new Error("AVD must use Manifest V3.");
 }
 
-for (const permission of ["activeTab", "scripting", "downloads"]) {
+for (const permission of ["activeTab", "scripting", "downloads", "storage"]) {
   if (!manifest.permissions?.includes(permission)) {
     throw new Error(`Missing required permission: ${permission}`);
   }
