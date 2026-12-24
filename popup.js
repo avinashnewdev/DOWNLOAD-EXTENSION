@@ -1,201 +1,453 @@
 "use strict";
 
-const scanButton = document.getElementById("scanButton");
-const statusElement = document.getElementById("status");
-const resultsSection = document.getElementById("resultsSection");
-const resultCount = document.getElementById("resultCount");
-const videoList = document.getElementById("videoList");
-const unsupportedNote = document.getElementById("unsupportedNote");
-const recentList = document.getElementById("recentList");
-const openDownloadsButton = document.getElementById("openDownloads");
-
+const $ = id => document.getElementById(id);
+const ui = {
+  scan: $("scanButton"), status: $("status"),
+  filesSection: $("filesSection"), files: $("fileList"), fileCount: $("fileCount"),
+  streamsSection: $("streamsSection"), streams: $("streamList"), streamCount: $("streamCount"),
+  manager: $("downloadList"), settingsPanel: $("settingsPanel"),
+  saveAs: $("saveAs"), subfolder: $("subfolder"), theme: $("theme")
+};
 let activeTabId = null;
+let directFiles = [];
+let streamEntries = [];
+const speedSamples = new Map();
+let refreshTimer = null;
 
-function setStatus(message, isError = false) {
-  statusElement.textContent = message;
-  statusElement.classList.toggle("error", isError);
+function status(message, error = false) {
+  ui.status.textContent = message;
+  ui.status.classList.toggle("error", error);
+}
+function textElement(tag, className, value) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = value == null ? "" : String(value);
+  return node;
+}
+function bytes(value) {
+  if (value == null || value < 0) return "Unknown size";
+  if (value === 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), units.length - 1);
+  return (value / Math.pow(1024, index)).toFixed(index ? 1 : 0) + " " + units[index];
+}
+function formatSpeed(download) {
+  const previous = speedSamples.get(download.id);
+  const now = Date.now();
+  speedSamples.set(download.id, { bytes: download.bytesReceived || 0, time: now });
+  if (!previous || now <= previous.time) return "—";
+  const rate = Math.max(0, (download.bytesReceived - previous.bytes) * 1000 / (now - previous.time));
+  return bytes(rate) + "/s";
+}
+async function send(message) {
+  return chrome.runtime.sendMessage(message);
+}
+async function getActiveTab() {
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tabs[0] || null;
+}
+async function requestOriginPermission(rawUrl) {
+  const origin = new URL(rawUrl).origin;
+  return chrome.permissions.request({ origins: [origin + "/*"] });
 }
 
-function addTextElement(tag, className, text) {
-  const element = document.createElement(tag);
-  element.className = className;
-  element.textContent = text;
-  return element;
-}
-
-function renderVideos(result) {
-  const videos = result?.videos || [];
-  videoList.replaceChildren();
-  resultCount.textContent = String(videos.length);
-  resultsSection.hidden = false;
-
-  if (videos.length === 0) {
-    setStatus("No supported direct video files were found.");
-  } else {
-    setStatus(`Found ${videos.length} supported video file(s).`);
-  }
-
-  videos.forEach((video) => {
+function renderFiles() {
+  ui.files.replaceChildren();
+  ui.fileCount.textContent = String(directFiles.length);
+  ui.filesSection.hidden = directFiles.length === 0;
+  for (const file of directFiles) {
     const card = document.createElement("article");
-    card.className = "video-card";
-
-    const title = addTextElement("p", "video-title", video.title);
-    const file = addTextElement("p", "video-file", video.filename);
+    card.className = "card";
+    const title = textElement("p", "file-title", file.title || file.filename);
+    const url = textElement("p", "file-url", file.filename);
+    const size = textElement("p", "hint", file.sizeText || "Size not checked");
     const meta = document.createElement("div");
-    meta.className = "video-meta";
-
-    const format = addTextElement("span", "format", video.format);
-    const downloadButton = addTextElement(
-      "button",
-      "download-button",
-      "Download"
-    );
+    meta.className = "file-meta";
+    meta.append(textElement("span", "format", file.extension.toUpperCase()));
+    const actions = document.createElement("div");
+    actions.className = "download-actions";
+    const sizeButton = textElement("button", "small-button", "Check size");
+    sizeButton.type = "button";
+    sizeButton.addEventListener("click", () => checkSize(file, size, sizeButton));
+    const downloadButton = textElement("button", "download-button", "Download");
     downloadButton.type = "button";
-
-    downloadButton.addEventListener("click", async () => {
-      downloadButton.disabled = true;
-      downloadButton.textContent = "Starting…";
-
-      try {
-        const response = await chrome.runtime.sendMessage({
-          type: "AVD_DOWNLOAD",
-          tabId: activeTabId,
-          url: video.url,
-          filename: video.filename,
-          mimeType: video.mimeType
-        });
-
-        if (!response?.ok) {
-          throw new Error(response?.error || "Download could not start.");
-        }
-
-        downloadButton.textContent = "Started";
-        downloadButton.classList.add("done");
-        setStatus("Download started. Choose where to save the file.");
-        await renderRecentDownloads();
-      } catch (error) {
-        downloadButton.disabled = false;
-        downloadButton.textContent = "Retry";
-        setStatus(error.message || "Download failed.", true);
-      }
-    });
-
-    meta.append(format, downloadButton);
-    card.append(title, file, meta);
-    videoList.append(card);
-  });
-
-  const unsupported = Number(result?.unsupportedCount || 0);
-  unsupportedNote.hidden = unsupported === 0;
-  unsupportedNote.textContent = unsupported
-    ? `${unsupported} other player(s) did not expose a supported direct file. Streaming, blob and protected media are not processed.`
-    : "";
+    downloadButton.addEventListener("click", () => startDownload(file, downloadButton));
+    actions.append(sizeButton, downloadButton);
+    meta.append(actions);
+    card.append(title, url, size, meta);
+    ui.files.append(card);
+  }
 }
 
-async function scanCurrentPage() {
-  scanButton.disabled = true;
-  scanButton.textContent = "Scanning…";
-  resultsSection.hidden = true;
-  videoList.replaceChildren();
-  unsupportedNote.hidden = true;
-
+async function checkSize(file, label, button) {
+  button.disabled = true;
+  button.textContent = "Checking…";
   try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      lastFocusedWindow: true
+    const permitted = await requestOriginPermission(file.url);
+    if (!permitted) throw new Error("Host permission was not granted.");
+    const result = await send({ type: "AVD_CHECK_SIZE", url: file.url, mimeType: file.mimeType });
+    if (!result?.ok) throw new Error(result?.error || "Size unavailable.");
+    label.textContent = result.bytes == null
+      ? "Server did not provide file size"
+      : bytes(result.bytes) + " · Range: " + result.range;
+    file.sizeText = label.textContent;
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Check size";
+  }
+}
+
+async function startDownload(file, button) {
+  button.disabled = true;
+  button.textContent = "Starting…";
+  try {
+    const result = await send({
+      type: "AVD_DOWNLOAD", tabId: activeTabId,
+      url: file.url, mimeType: file.mimeType, filename: file.filename
     });
+    if (!result?.ok) throw new Error(result?.error || "Download failed.");
+    button.textContent = "Started";
+    status("Download started. Progress is shown in Download manager.");
+    await refreshDownloads();
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = "Retry";
+    status(error.message, true);
+  }
+}
 
-    if (!tab?.id || !/^https?:\/\//i.test(tab.url || "")) {
-      throw new Error("Open a normal HTTP or HTTPS webpage to scan.");
+async function startAllDownloads() {
+  const button = $("downloadAll");
+  if (!directFiles.length) return;
+  button.disabled = true;
+  let started = 0;
+  let failed = 0;
+  for (const file of directFiles) {
+    try {
+      const result = await send({
+        type: "AVD_DOWNLOAD", tabId: activeTabId,
+        url: file.url, mimeType: file.mimeType, filename: file.filename
+      });
+      if (result?.ok) started++;
+      else failed++;
+    } catch {
+      failed++;
     }
+  }
+  button.disabled = false;
+  status("Started " + started + " download(s)" + (failed ? "; " + failed + " could not start." : "."));
+  await refreshDownloads();
+}
 
+function streamLabel(stream, variant, index) {
+  if (stream.kind === "dash") {
+    const size = variant.width && variant.height ? variant.width + "×" + variant.height : "Video track";
+    return size + (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "") +
+      (variant.codecs ? " · " + variant.codecs : "") + " · #" + (index + 1);
+  }
+  return (variant.height ? variant.height + "p" : "Unknown resolution") +
+    (variant.bandwidth ? " · " + Math.round(variant.bandwidth / 1000) + " kbps" : "");
+}
+
+function renderStreamCard(entry) {
+  const card = document.createElement("article");
+  card.className = "card";
+  card.append(textElement("p", "file-title", entry.title || "Streaming video"));
+  card.append(textElement("p", "file-url", entry.filename + " · " + entry.kind.toUpperCase()));
+  const analyze = textElement("button", "secondary", entry.parsed ? "Re-analyze" : "Analyze manifest");
+  analyze.type = "button";
+  const resultBox = document.createElement("div");
+  resultBox.className = "stream-result";
+  analyze.addEventListener("click", async () => {
+    analyze.disabled = true;
+    analyze.textContent = "Requesting access…";
+    try {
+      const permitted = await requestOriginPermission(entry.url);
+      if (!permitted) throw new Error("Host permission was not granted.");
+      const result = await send({ type: "AVD_ANALYZE_STREAM", url: entry.url });
+      if (!result?.ok) throw new Error(result?.error || "Manifest analysis failed.");
+      entry.parsed = result.parsed;
+      entry.finalUrl = result.finalUrl;
+      renderStreamOptions(entry, resultBox);
+      status("Manifest analyzed. Select a quality and audio track.");
+    } catch (error) {
+      status(error.message, true);
+    } finally {
+      analyze.disabled = false;
+      analyze.textContent = "Analyze manifest";
+    }
+  });
+  card.append(analyze, resultBox);
+  if (entry.parsed) renderStreamOptions(entry, resultBox);
+  return card;
+}
+
+function renderStreamOptions(entry, box) {
+  box.replaceChildren();
+  const parsed = entry.parsed;
+  const variants = parsed.variants || [];
+  const allAudios = parsed.audioTracks || [];
+  const audios = parsed.kind.startsWith("hls")
+    ? allAudios.filter(track => track.url)
+    : allAudios;
+
+  const grid = document.createElement("div");
+  grid.className = "stream-selects";
+  const videoLabel = document.createElement("label");
+  videoLabel.className = "field";
+  videoLabel.append(textElement("span", "", "Quality / video track"));
+  const videoSelect = document.createElement("select");
+  if (variants.length) {
+    variants.forEach((variant, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = streamLabel(entry, variant, index);
+      videoSelect.append(option);
+    });
+    const best = variants.reduce((bestIndex, item, i) =>
+      (item.bandwidth || 0) > (variants[bestIndex].bandwidth || 0) ? i : bestIndex, 0);
+    videoSelect.value = String(best);
+  } else {
+    const option = document.createElement("option");
+    option.value = "0";
+    option.textContent = "Main media playlist";
+    videoSelect.append(option);
+  }
+  videoLabel.append(videoSelect);
+
+  const audioLabel = document.createElement("label");
+  audioLabel.className = "field";
+  audioLabel.append(textElement("span", "", "Audio track"));
+  const audioSelect = document.createElement("select");
+  const automatic = document.createElement("option");
+  automatic.value = "-1";
+  automatic.textContent = "Default / in-band audio";
+  audioSelect.append(automatic);
+  audios.forEach((track, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = (track.name || track.language || "Audio " + (index + 1)) +
+      (track.language ? " · " + track.language : "");
+    audioSelect.append(option);
+  });
+  const defaultAudio = audios.findIndex(track => track.isDefault);
+  if (defaultAudio >= 0) audioSelect.value = String(defaultAudio);
+  audioLabel.append(audioSelect);
+  grid.append(videoLabel, audioLabel);
+
+  const hint = textElement("p", "hint",
+    parsed.message + " Only authorized, unencrypted streams can be muxed. Some codecs/providers may not be supported by FFmpeg.");
+  const mux = textElement("button", "download-button", "Mux selected stream");
+  mux.type = "button";
+  mux.addEventListener("click", async () => {
+    mux.disabled = true;
+    mux.textContent = "Starting helper…";
+    try {
+      const chosenVideo = variants[Number(videoSelect.value)] || null;
+      const chosenAudioIndex = Number(audioSelect.value);
+      const chosenAudio = chosenAudioIndex >= 0 ? audios[chosenAudioIndex] : null;
+      const streamUrls = [entry.url, chosenVideo?.url || "", chosenAudio?.url || ""].filter(Boolean);
+      const origins = [...new Set(streamUrls.map(url => new URL(url).origin + "/*"))];
+      const granted = await chrome.permissions.request({
+        permissions: ["nativeMessaging"],
+        origins
+      });
+      if (!granted) throw new Error("Native Messaging and selected stream host permissions were not granted.");
+      const result = await send({
+        type: "AVD_MUX_STREAM",
+        url: entry.url,
+        variantUrl: chosenVideo?.url || entry.url,
+        audioUrl: chosenAudio?.url || "",
+        videoTrack: chosenVideo?.index || 0,
+        audioTrack: chosenAudio?.index || 0,
+        filename: entry.filename.replace(/\.(m3u8|mpd)$/i, ".mp4")
+      });
+      if (!result?.ok) throw new Error(result?.error || "Native FFmpeg helper failed.");
+      status("Saved stream: " + result.filename);
+      await refreshDownloads();
+    } catch (error) {
+      status(error.message + " See native-host/README.md.", true);
+    } finally {
+      mux.disabled = false;
+      mux.textContent = "Mux selected stream";
+    }
+  });
+  box.append(grid, hint, mux);
+}
+
+function renderStreams() {
+  ui.streams.replaceChildren();
+  ui.streamCount.textContent = String(streamEntries.length);
+  ui.streamsSection.hidden = streamEntries.length === 0;
+  for (const entry of streamEntries) ui.streams.append(renderStreamCard(entry));
+}
+
+async function scanPage() {
+  ui.scan.disabled = true;
+  ui.scan.textContent = "Scanning…";
+  try {
+    const tab = await getActiveTab();
+    if (!tab?.id || !/^https?:\/\//i.test(tab.url || "")) {
+      throw new Error("Open an HTTP or HTTPS webpage first.");
+    }
     activeTabId = tab.id;
-
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       files: ["media-rules.js", "content.js"]
     });
-
-    const result = await chrome.tabs.sendMessage(tab.id, {
-      type: "AVD_SCAN"
-    });
-
-    renderVideos(result);
+    const result = await chrome.tabs.sendMessage(tab.id, { type: "AVD_SCAN" });
+    directFiles = result.files || [];
+    streamEntries = (result.streams || []).map(stream => ({ ...stream }));
+    renderFiles();
+    renderStreams();
+    status("Found " + directFiles.length + " direct file(s) and " +
+      streamEntries.length + " stream manifest(s). " +
+      (result.unsupportedCount ? result.unsupportedCount + " player(s) were unsupported." : ""));
   } catch (error) {
-    setStatus(
-      error.message ||
-      "This page cannot be scanned. Try refreshing it and scan again.",
-      true
-    );
+    status(error.message || "Could not scan this page.", true);
   } finally {
-    scanButton.disabled = false;
-    scanButton.innerHTML = '<span aria-hidden="true">⌕</span> Scan This Page';
+    ui.scan.disabled = false;
+    ui.scan.textContent = "Scan This Page";
   }
 }
 
-async function renderRecentDownloads() {
+function actionButton(label, action, id, danger = false) {
+  const button = textElement("button", "small-button" + (danger ? " danger" : ""), label);
+  button.type = "button";
+  button.addEventListener("click", async () => {
+    try {
+      if (action === "show") {
+        await chrome.downloads.show(id);
+      } else {
+        const result = await send({ type: "AVD_DOWNLOAD_ACTION", downloadId: id, action });
+        if (!result?.ok) throw new Error(result?.error || "Action failed.");
+      }
+      await refreshDownloads();
+    } catch (error) {
+      status(error.message, true);
+    }
+  });
+  return button;
+}
+
+async function refreshDownloads() {
   try {
-    const stored = await chrome.storage.local.get({
-      avdDownloadIds: []
-    });
+    const result = await send({ type: "AVD_GET_DOWNLOADS" });
+    if (!result?.ok) throw new Error(result?.error || "Could not read downloads.");
+    ui.manager.replaceChildren();
 
-    const ids = Array.isArray(stored.avdDownloadIds)
-      ? stored.avdDownloadIds.filter(Number.isInteger).slice(0, 10)
-      : [];
+    if (result.muxProgress) {
+      const muxCard = document.createElement("article");
+      muxCard.className = "download-card";
+      const active = result.muxProgress.active;
+      muxCard.append(textElement("p", "download-name",
+        active ? "FFmpeg stream muxing" :
+        result.muxProgress.error ? "FFmpeg helper error" : "FFmpeg mux complete"));
+      muxCard.append(textElement("p", "hint",
+        active ? "Processed media time: " + (result.muxProgress.outTime || "Preparing…") :
+        (result.muxProgress.error || result.muxProgress.filename || "")));
+      ui.manager.append(muxCard);
+    }
 
-    const results = await Promise.all(
-      ids.map((id) => chrome.downloads.search({ id }))
-    );
-    const downloads = results.flat().slice(0, 5);
-
-    recentList.replaceChildren();
-
-    if (!downloads.length) {
-      recentList.append(
-        addTextElement("p", "empty-state", "No AVD downloads yet.")
-      );
+    if (!result.downloads.length && !result.muxProgress) {
+      ui.manager.append(textElement("p", "empty", "No AVD downloads yet."));
       return;
     }
 
-    downloads.forEach((download) => {
-      const item = document.createElement("div");
-      item.className = "recent-item";
-
-      const filename = String(download.filename || "Video download")
-        .split(/[\\/]/)
-        .pop();
-
-      const name = addTextElement("span", "recent-name", filename);
-      let state = "Queued";
-
-      if (download.state === "complete") state = "Complete";
-      else if (download.state === "interrupted") state = "Interrupted";
-      else if (download.state === "in_progress") state = "In progress";
-
-      const status = addTextElement(
-        "span",
-        `recent-status ${download.state || ""}`,
-        state
+    result.downloads.forEach(download => {
+      const card = document.createElement("article");
+      card.className = "download-card";
+      const top = document.createElement("div");
+      top.className = "download-top";
+      const fileName = String(download.filename || "Video download").split(/[\\/]/).pop();
+      top.append(textElement("span", "download-name", fileName));
+      top.append(textElement("span", "download-state " + download.state, download.state));
+      const total = Number(download.totalBytes);
+      const received = Number(download.bytesReceived || 0);
+      const percent = total > 0 ? Math.min(100, received / total * 100) : 0;
+      const track = document.createElement("div");
+      track.className = "progress-track";
+      const bar = document.createElement("div");
+      bar.className = "progress-bar";
+      bar.style.width = percent + "%";
+      track.append(bar);
+      const stats = document.createElement("div");
+      stats.className = "download-stats";
+      const percentText = total > 0 ? percent.toFixed(1) + "%" : bytes(received) + " received";
+      stats.append(
+        textElement("span", "", percentText + " · " + bytes(received) + " / " + bytes(total)),
+        textElement("span", "", download.state === "in_progress" ? formatSpeed(download) : "")
       );
-
-      item.append(name, status);
-      recentList.append(item);
+      const actions = document.createElement("div");
+      actions.className = "download-actions";
+      if (download.state === "in_progress" && !download.paused) {
+        actions.append(actionButton("Pause", "pause", download.id));
+      } else if (download.state === "in_progress" && download.paused) {
+        actions.append(actionButton("Resume", "resume", download.id));
+      }
+      if (["in_progress", "interrupted"].includes(download.state)) {
+        actions.append(actionButton("Cancel", "cancel", download.id, true));
+      }
+      if (download.state === "complete") {
+        actions.append(actionButton("Show in folder", "show", download.id));
+      }
+      card.append(top, track, stats, actions);
+      ui.manager.append(card);
     });
-  } catch {
-    recentList.replaceChildren(
-      addTextElement(
-        "p",
-        "empty-state",
-        "Recent AVD download information is unavailable."
-      )
-    );
+  } catch (error) {
+    ui.manager.replaceChildren(textElement("p", "empty", error.message));
   }
 }
 
-scanButton.addEventListener("click", scanCurrentPage);
+async function loadSettings() {
+  const data = await chrome.storage.local.get({
+    avdSettings: { saveAs: true, subfolder: "AVD", theme: "dark" }
+  });
+  const settings = data.avdSettings || {};
+  ui.saveAs.checked = settings.saveAs !== false;
+  ui.subfolder.value = settings.subfolder || "AVD";
+  ui.theme.value = settings.theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = ui.theme.value;
+}
+async function saveSettings() {
+  try {
+    await chrome.storage.local.set({
+      avdSettings: {
+        saveAs: ui.saveAs.checked,
+        subfolder: ui.subfolder.value.trim(),
+        theme: ui.theme.value
+      }
+    });
+    document.documentElement.dataset.theme = ui.theme.value;
+    status("Settings saved.");
+  } catch (error) {
+    status(error.message, true);
+  }
+}
 
-openDownloadsButton.addEventListener("click", () => {
-  chrome.tabs.create({ url: "chrome://downloads/" });
+$("settingsToggle").addEventListener("click", () => {
+  ui.settingsPanel.hidden = !ui.settingsPanel.hidden;
 });
+$("saveSettings").addEventListener("click", saveSettings);
+$("resetSettings").addEventListener("click", async () => {
+  await chrome.storage.local.set({ avdSettings: { saveAs: true, subfolder: "AVD", theme: "dark" } });
+  await loadSettings();
+  status("Settings reset.");
+});
+ui.theme.addEventListener("change", () => {
+  document.documentElement.dataset.theme = ui.theme.value;
+});
+ui.scan.addEventListener("click", scanPage);
+$("downloadAll").addEventListener("click", startAllDownloads);
+$("refreshDownloads").addEventListener("click", refreshDownloads);
 
-renderRecentDownloads();
+(async () => {
+  await loadSettings();
+  await refreshDownloads();
+  refreshTimer = setInterval(refreshDownloads, 1600);
+})();
+window.addEventListener("unload", () => {
+  if (refreshTimer) clearInterval(refreshTimer);
+});

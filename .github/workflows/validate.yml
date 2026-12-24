@@ -1,4 +1,4 @@
-name: AVD Extension Validation
+name: AVD 2.0 Validation and Packaging
 
 on:
   push:
@@ -13,19 +13,74 @@ permissions:
 
 jobs:
   validate:
-    name: Manifest and media-rule tests
+    name: Manifest, JS and native-host tests
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Node.js
+      - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Validate extension structure
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate extension package
         run: npm run check
-
-      - name: Run media detection safety tests
+      - name: Check JavaScript syntax
+        shell: bash
+        run: |
+          node --check background.js
+          node --check content.js
+          node --check media-rules.js
+          node --check stream-parser.js
+          node --check popup.js
+      - name: Run JavaScript tests
         run: npm test
+      - name: Compile and test native host
+        run: |
+          python -m py_compile native-host/host.py
+          npm run test:native
+
+  package-windows:
+    name: Build Windows native host and browser packages
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build AVD Native Host
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pyinstaller
+          pyinstaller --clean --onefile --name AVDNativeHost native-host/host.py
+      - name: Package Chrome and Edge extension
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD "dist\AVD-Extension"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item manifest.json,background.js,content.js,media-rules.js,stream-parser.js,popup.html,popup.css,popup.js -Destination $stage
+          Copy-Item -Recurse icons -Destination $stage
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath "dist\AVD-Chrome-Edge-Extension.zip" -Force
+      - name: Package native host setup
+        shell: pwsh
+        run: |
+          $stage = Join-Path $PWD "dist\AVD-Native-Host"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "dist\AVDNativeHost.exe" -Destination $stage
+          Copy-Item "native-host\Install-NativeHost.ps1","native-host\Uninstall-NativeHost.ps1","native-host\README.md" -Destination $stage
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath "dist\AVD-Native-Host-Setup.zip" -Force
+      - name: Upload release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: AVD-2.0-Windows-Packages
+          path: |
+            dist/AVD-Chrome-Edge-Extension.zip
+            dist/AVD-Native-Host-Setup.zip
+          if-no-files-found: error
+          retention-days: 14
