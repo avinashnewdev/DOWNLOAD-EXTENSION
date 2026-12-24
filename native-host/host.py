@@ -71,7 +71,7 @@ def fetch_manifest(url):
     if not is_public_http_url(url):
         raise ValueError("Only public HTTP/HTTPS manifest URLs are accepted.")
     opener = urllib.request.build_opener(SafeRedirectHandler())
-    request = urllib.request.Request(url, headers={"User-Agent": "AVD-Media-Downloader/2.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "AVD-Media-Downloader/2.1"})
     with opener.open(request, timeout=20) as response:
         final_url = response.geturl()
         if not is_public_http_url(final_url):
