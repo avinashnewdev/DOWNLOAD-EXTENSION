@@ -27,7 +27,6 @@ AVD does not promise to download every video, song or caption on every site. A w
 AVD intentionally does not:
 - Decrypt DRM-protected content or bypass subscription, login or other access controls.
 - Extract YouTube videos or YouTube Music tracks from the YouTube player. Use YouTube's official Download option where available, or YouTube Studio to download your own uploads.
-- Bypass DRM, encryption, subscriptions, paywalls, login requirements or access controls.
 - Process HLS encryption keys or protected DASH ContentProtection. When these markers are found, AVD shows a protected-stream warning and disables muxing.
 - Extract protected media, cookies, browser storage or private request headers.
 - Scrape network traffic or send media URLs to an AVD cloud service.
