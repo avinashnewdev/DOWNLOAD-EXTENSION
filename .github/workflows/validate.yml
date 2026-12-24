@@ -1,4 +1,4 @@
-name: AVD 2.0 Validation and Packaging
+name: AVD 2.1 Validation and Packaging
 
 on:
   push:
@@ -78,7 +78,7 @@ jobs:
       - name: Upload release packages
         uses: actions/upload-artifact@v4
         with:
-          name: AVD-2.0-Windows-Packages
+          name: AVD-2.1-Windows-Packages
           path: |
             dist/AVD-Chrome-Edge-Extension.zip
             dist/AVD-Native-Host-Setup.zip
