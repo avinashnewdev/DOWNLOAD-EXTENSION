@@ -68,10 +68,16 @@ function renderFiles() {
     actions.className = "download-actions";
     const sizeButton = textElement("button", "small-button", "Check size");
     sizeButton.type = "button";
-    sizeButton.addEventListener("click", () => checkSize(file, size, sizeButton));
-    const downloadButton = textElement("button", "download-button", "Download");
+    const downloadButton = textElement("button", "download-button", file.protectedPlayback ? "Protected" : "Download");
     downloadButton.type = "button";
-    downloadButton.addEventListener("click", () => startDownload(file, downloadButton));
+    if (file.protectedPlayback) {
+      sizeButton.disabled = true;
+      downloadButton.disabled = true;
+      size.textContent = "Protected playback detected; AVD will not download this media source.";
+    } else {
+      sizeButton.addEventListener("click", () => checkSize(file, size, sizeButton));
+      downloadButton.addEventListener("click", () => startDownload(file, downloadButton));
+    }
     actions.append(sizeButton, downloadButton);
     meta.append(actions);
     card.append(title, url, size, meta);
@@ -161,10 +167,17 @@ function renderStreamCard(entry) {
     (entry.mediaType === "audio" ? "Streaming audio" : "Streaming video")));
   card.append(textElement("p", "file-url",
     entry.filename + " · " + (entry.mediaType || "media").toUpperCase() + " · " + entry.kind.toUpperCase()));
-  const analyze = textElement("button", "secondary", entry.parsed ? "Re-analyze" : "Analyze manifest");
+  const analyze = textElement("button", "secondary",
+    entry.protectedPlayback ? "Protected playback" : (entry.parsed ? "Re-analyze" : "Analyze manifest"));
   analyze.type = "button";
   const resultBox = document.createElement("div");
   resultBox.className = "stream-result";
+  if (entry.protectedPlayback) {
+    analyze.disabled = true;
+    const warning = textElement("p", "hint error",
+      "This player exposes browser EME keys. AVD will not download or decrypt its media.");
+    resultBox.append(warning);
+  }
   analyze.addEventListener("click", async () => {
     analyze.disabled = true;
     analyze.textContent = "Requesting access…";
@@ -194,8 +207,8 @@ function renderStreamCard(entry) {
 function renderStreamOptions(entry, box) {
   box.replaceChildren();
   const parsed = entry.parsed;
-  if (parsed.protected) {
-    const warning = textElement("p", "hint",
+  if (parsed.protected || entry.protectedPlayback) {
+    const warning = textElement("p", "hint error",
       parsed.message || "Protected media detected. AVD cannot decrypt or bypass its access controls.");
     warning.classList.add("error");
     box.append(warning);
