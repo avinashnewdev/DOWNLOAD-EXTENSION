@@ -50,7 +50,7 @@ test("scans audio players and direct audio download links", () => {
   let result;
   messageListener({ type: "AVD_SCAN" }, {}, value => { result = value; });
 
-  assert.equal(result.files.length, 2);
+  assert.equal(result.files.length, 3);
   assert.equal(result.files[0].mediaType, "audio");
   assert.equal(result.files[0].filename, "song.mp3");
   assert.equal(result.files[1].mediaType, "audio");
