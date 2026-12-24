@@ -93,7 +93,7 @@ def verify_unencrypted_manifest(url, kind):
                 if method and method.group(1).strip().strip('"').upper() != "NONE":
                     raise ValueError("Encrypted HLS streams are not supported.")
     elif kind == "dash":
-        if re.search(r"<ContentProtection\b|urn:mpeg:dash:mp4protection", text, re.I):
+        if re.search(r"<ContentProtection\b|urn:mpeg:dash:mp4protection|urn:uuid:[0-9a-f-]{32,36}", text, re.I):
             raise ValueError("Protected DASH content is not supported.")
     else:
         raise ValueError("Unknown stream type.")
