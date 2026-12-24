@@ -1,0 +1,13 @@
+{
+  "name": "avd-video-downloader",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AVD Chrome and Edge extension for authorized direct video downloads.",
+  "scripts": {
+    "check": "node scripts/validate.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
