@@ -22,12 +22,17 @@ test("scans audio players and direct audio download links", () => {
     textContent: "Bonus track",
     getAttribute: name => name === "download" ? "bonus-track.flac" : null
   };
+  const track = {
+    src: "https://cdn.example.test/captions.vtt",
+    getAttribute: name => name === "label" ? "English" : name === "srclang" ? "en" : null
+  };
   const context = {
     URL,
     document: {
       title: "Music page",
       querySelectorAll: selector => selector === "video, audio"
         ? [audioPlayer]
+        : selector === "track[src]" ? [track]
         : selector === "a[href]" ? [anchor] : []
     },
     location: { hostname: "music.example.test" },
@@ -50,6 +55,8 @@ test("scans audio players and direct audio download links", () => {
   assert.equal(result.files[0].filename, "song.mp3");
   assert.equal(result.files[1].mediaType, "audio");
   assert.equal(result.files[1].filename, "bonus-track.flac");
+  assert.equal(result.files[2].mediaType, "subtitle");
+  assert.equal(result.files[2].filename, "captions.vtt");
 });
 
 test("marks YouTube pages so the popup can show official download guidance", () => {
