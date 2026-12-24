@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "AVD — Video Downloader",
+  "short_name": "AVD",
+  "version": "1.0.0",
+  "description": "Find and download direct, non-DRM video files from the current page.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "downloads"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "AVD Video Downloader",
+    "default_popup": "popup.html"
+  }
+}
