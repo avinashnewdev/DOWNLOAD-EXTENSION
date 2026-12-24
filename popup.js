@@ -135,16 +135,24 @@ async function scanCurrentPage() {
 
 async function renderRecentDownloads() {
   try {
-    const downloads = await chrome.downloads.search({
-      orderBy: ["-startTime"],
-      limit: 5
+    const stored = await chrome.storage.local.get({
+      avdDownloadIds: []
     });
+
+    const ids = Array.isArray(stored.avdDownloadIds)
+      ? stored.avdDownloadIds.filter(Number.isInteger).slice(0, 10)
+      : [];
+
+    const results = await Promise.all(
+      ids.map((id) => chrome.downloads.search({ id }))
+    );
+    const downloads = results.flat().slice(0, 5);
 
     recentList.replaceChildren();
 
     if (!downloads.length) {
       recentList.append(
-        addTextElement("p", "empty-state", "No recent downloads to show.")
+        addTextElement("p", "empty-state", "No AVD downloads yet.")
       );
       return;
     }
@@ -178,7 +186,7 @@ async function renderRecentDownloads() {
       addTextElement(
         "p",
         "empty-state",
-        "Recent download information is unavailable."
+        "Recent AVD download information is unavailable."
       )
     );
   }
